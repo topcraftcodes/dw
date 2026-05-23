@@ -15,7 +15,7 @@ export interface AccessLevelCardProps {
 }
 
 const SURFACE: Record<Variant, string> = {
-  default: "",
+  default: "shadow-md",
   secondary: "bg-secondary text-secondary-foreground",
 };
 
@@ -32,11 +32,13 @@ export function AccessLevelCard({
   ctaLabel,
 }: AccessLevelCardProps) {
   return (
-    <Card className={cn("flex flex-col gap-0 p-8 text-base ring-0", SURFACE[variant])}>
-      <Image src={iconSrc} alt="" width={64} height={64} priority />
-      <h2 className="mt-6 text-2xl font-bold">{title}</h2>
-      <p className="mt-3 text-sm leading-relaxed text-current/80">{description}</p>
-      <Button variant={BUTTON_VARIANT[variant]} size="xl" className="mt-8 w-full">
+    <Card className={cn("flex w-full max-w-[440px] min-h-[470px] flex-col justify-between gap-4 rounded-[10px] p-[60px] text-base ring-0", SURFACE[variant])}>
+      <div>
+        <Image src={iconSrc} alt="" width={64} height={64} priority />
+      </div>
+      <h2 className="text-2xl font-bold">{title}</h2>
+      <p className="text-sm leading-relaxed text-current/80">{description}</p>
+      <Button variant={BUTTON_VARIANT[variant]} size="xl" className="w-full">
         {ctaLabel}
         <ArrowRight />
       </Button>

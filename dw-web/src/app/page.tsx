@@ -19,7 +19,7 @@ export default function Home() {
           Lorem ipsum dolor sit amet consectetur. Elit purus nam.
         </p>
 
-        <div className="mt-12 grid w-full max-w-4xl grid-cols-1 gap-6 md:grid-cols-2">
+        <div className="mt-10 grid w-full max-w-[960px] grid-cols-1 gap-10 md:grid-cols-2">
           <AccessLevelCard
             variant="default"
             iconSrc="/icons/profile-box.svg"
