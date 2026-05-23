@@ -1,0 +1,27 @@
+# dw monorepo root — covers anything not handled by per-project .gitignores
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editors / IDEs
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Env (root-level fallback — per-project .gitignores also cover these)
+.env
+.env.local
+.env*.local
+
+# Docker volume data, if mounted locally
+postgres-data/
+pgdata/
+
+# Logs
+*.log
+
+# Misc
+*.bak
+*.tmp
