@@ -651,24 +651,38 @@ test.describe("TC-C10 Permission and route guards", () => {
     await expect(page).toHaveURL("/login", { timeout: 8_000 });
   });
 
-  // -- Wrong-role access (lenient redirect by role, per dw proxy.ts) --
+  // -- Wrong-role access → 404 (hidden, not redirected — anti-enumeration) --
 
-  test("TC-C10e USER visiting /admin/concerts → redirected to /concerts", async ({ page }) => {
+  test("TC-C10e USER visiting /admin/concerts → 404 not found (not redirected)", async ({ page }) => {
     await loginAsUser(page);
-    await page.goto("/admin/concerts");
-    await expect(page).toHaveURL("/concerts", { timeout: 8_000 });
+    const resp = await page.goto("/admin/concerts");
+    expect(resp?.status()).toBe(404);
+    await expect(page).toHaveURL("/admin/concerts");
+    await expect(page.getByText(/could not be found/i)).toBeVisible();
   });
 
-  test("TC-C10f USER visiting /admin/history → redirected to /concerts", async ({ page }) => {
+  test("TC-C10f USER visiting /admin/history → 404 not found (not redirected)", async ({ page }) => {
     await loginAsUser(page);
-    await page.goto("/admin/history");
-    await expect(page).toHaveURL("/concerts", { timeout: 8_000 });
+    const resp = await page.goto("/admin/history");
+    expect(resp?.status()).toBe(404);
+    await expect(page).toHaveURL("/admin/history");
+    await expect(page.getByText(/could not be found/i)).toBeVisible();
   });
 
-  test("TC-C10g ADMIN visiting /concerts → redirected to /admin/concerts", async ({ page }) => {
+  test("TC-C10g ADMIN visiting /concerts → 404 not found (not redirected)", async ({ page }) => {
     await loginAsAdmin(page);
-    await page.goto("/concerts");
-    await expect(page).toHaveURL("/admin/concerts", { timeout: 8_000 });
+    const resp = await page.goto("/concerts");
+    expect(resp?.status()).toBe(404);
+    await expect(page).toHaveURL("/concerts");
+    await expect(page.getByText(/could not be found/i)).toBeVisible();
+  });
+
+  test("TC-C10h ADMIN visiting /my-reservations → 404 not found (not redirected)", async ({ page }) => {
+    await loginAsAdmin(page);
+    const resp = await page.goto("/my-reservations");
+    expect(resp?.status()).toBe(404);
+    await expect(page).toHaveURL("/my-reservations");
+    await expect(page.getByText(/could not be found/i)).toBeVisible();
   });
 });
 

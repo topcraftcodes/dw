@@ -68,7 +68,7 @@ export default function AdminHistoryPage() {
       <h1 className="text-2xl font-bold text-foreground">History</h1>
 
       {!events || events.length === 0 ? (
-        <EmptyState message="No reservation history yet." icon={Inbox} />
+        <EmptyState message="No user has reserved or cancelled yet." icon={Inbox} />
       ) : (
         <ReservationHistoryTable events={events} />
       )}

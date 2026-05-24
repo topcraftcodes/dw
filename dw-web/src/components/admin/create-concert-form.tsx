@@ -110,7 +110,7 @@ export function CreateConcertForm({ onSuccess }: CreateConcertFormProps) {
                       leadingIcon={<Users className="size-4" />}
                       type="number"
                       min={1}
-                      placeholder="500"
+                      placeholder="Please input total of seat"
                       {...field}
                       value={field.value ?? ""}
                       onChange={(e) => {

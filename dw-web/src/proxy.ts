@@ -12,16 +12,14 @@
  *   - This is an optimistic check — the dw-api RolesGuard remains the real
  *     authorization boundary for any data mutation.
  *
- * Routing rules (consistent with existing "lenient redirect-by-role" policy):
- *   - No valid session on /concerts or /admin/concerts  → redirect /login
- *   - Authed USER   on /           → /concerts
- *   - Authed USER   on /login      → /concerts
- *   - Authed ADMIN  on /           → /admin/concerts
- *   - Authed ADMIN  on /login      → /admin/concerts
- *   - Authed USER   on /admin/login → /concerts     (lenient, not hard-blocked)
- *   - Authed ADMIN  on /admin/login → /admin/concerts
- *   - Authed USER   on /admin/concerts → /concerts  (wrong role, lenient)
- *   - Authed ADMIN  on /concerts    → /admin/concerts (wrong role, lenient)
+ * Routing rules:
+ *   - No valid session on a protected route → redirect /login
+ *   - Authed user on an AUTH/landing page (/, /login, /admin/login) → role home
+ *   - WRONG-ROLE on a protected route → 404 "This page could not be found"
+ *     (NOT a redirect): a USER hitting /admin/* and an ADMIN hitting the user
+ *     pages get the not-found page, so the existence of pages outside their
+ *     permission is never revealed (anti-enumeration). dw-api RolesGuard
+ *     remains the real authorization boundary for data.
  *
  * API routes (/api/*) and static assets are excluded from matching.
  */
@@ -93,13 +91,18 @@ export async function proxy(request: NextRequest): Promise<NextResponse | undefi
     return NextResponse.redirect(new URL("/login", request.url));
   }
 
-  // --- Protected routes: valid session, wrong role → lenient redirect ---
   if (session) {
-    if (isProtectedUser && session.role !== "USER") {
-      return NextResponse.redirect(new URL(roleHome(session.role), request.url));
-    }
-    if (isProtectedAdmin && session.role !== "ADMIN") {
-      return NextResponse.redirect(new URL(roleHome(session.role), request.url));
+    // --- Protected routes: valid session, WRONG role → 404 (hide existence) ---
+    // Rewrite to the not-found page so the user sees "This page could not be
+    // found" with a 404 status — never a redirect that would reveal the page
+    // exists for another role.
+    if (
+      (isProtectedUser && session.role !== "USER") ||
+      (isProtectedAdmin && session.role !== "ADMIN")
+    ) {
+      return NextResponse.rewrite(new URL("/_not-found", request.url), {
+        status: 404,
+      });
     }
 
     // --- Public/auth pages: already authenticated → send to role home ---

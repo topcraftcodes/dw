@@ -33,6 +33,20 @@ export function AppShell({ children }: AppShellProps) {
     };
   }, [drawerOpen]);
 
+  // Guard against the browser back-forward cache (bfcache). After logout or
+  // "Switch role" the session cookie is cleared, but pressing Back can restore
+  // this authenticated page straight from bfcache WITHOUT a server round-trip,
+  // so proxy.ts never re-checks auth. On a bfcache restore (pageshow.persisted)
+  // we force a reload — the proxy then runs and redirects to /login if the
+  // session is gone.
+  React.useEffect(() => {
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) window.location.reload();
+    };
+    window.addEventListener("pageshow", onPageShow);
+    return () => window.removeEventListener("pageshow", onPageShow);
+  }, []);
+
   async function handleSwitch() {
     try {
       await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
