@@ -1,0 +1,451 @@
+/**
+ * DW Concert App — Auth e2e suite
+ *
+ * Covers: landing page, /login, /admin/login, /register,
+ *         happy paths, wrong-portal lenient redirect, wrong credentials,
+ *         client-side validation, protected-route guard, password toggle,
+ *         logout.
+ *
+ * Each test runs in its own browser context so localStorage never leaks.
+ * Workers = 1 (serial) to avoid parallel DB conflicts on registration tests.
+ */
+
+import { test, expect } from "@playwright/test";
+import { LandingPage } from "./pages/LandingPage";
+import { LoginPage } from "./pages/LoginPage";
+import { RegisterPage } from "./pages/RegisterPage";
+import { NavbarPage } from "./pages/NavbarPage";
+import {
+  SEEDS,
+  uniqueEmail,
+  getStoredToken,
+  clearStoredToken,
+  expectToast,
+  TOKEN_KEY,
+} from "./helpers/auth";
+
+// ---------------------------------------------------------------------------
+// TC-01: Landing page — access-level cards link to correct portals
+// ---------------------------------------------------------------------------
+test.describe("Landing page", () => {
+  test("TC-01 User card links to /login, Administrator card links to /admin/login", async ({
+    page,
+  }) => {
+    const landing = new LandingPage(page);
+    await landing.goto();
+
+    await test.step("page heading visible", async () => {
+      await expect(page.getByRole("heading", { name: "Select Access Level" })).toBeVisible();
+    });
+
+    await test.step("User card links to /login", async () => {
+      // The User card is inside an <a href="/login"> wrapper
+      const userLink = page.locator('a[href="/login"]');
+      await expect(userLink).toBeVisible();
+      await expect(userLink.getByRole("heading", { name: "User" })).toBeVisible();
+    });
+
+    await test.step("Administrator card links to /admin/login", async () => {
+      const adminLink = page.locator('a[href="/admin/login"]');
+      await expect(adminLink).toBeVisible();
+      await expect(adminLink.getByRole("heading", { name: "Administrator" })).toBeVisible();
+    });
+
+    await test.step("User card navigates to /login on click", async () => {
+      await page.locator('a[href="/login"]').click();
+      await expect(page).toHaveURL("/login");
+    });
+  });
+
+  test("TC-01b Administrator card navigates to /admin/login on click", async ({ page }) => {
+    await page.goto("/");
+    await page.locator('a[href="/admin/login"]').click();
+    await expect(page).toHaveURL("/admin/login");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// TC-02: /login UI elements
+// ---------------------------------------------------------------------------
+test.describe("/login UI", () => {
+  test("TC-02 heading, Login as User button, Create an account link are present", async ({
+    page,
+  }) => {
+    const loginPage = new LoginPage(page);
+    await loginPage.goto("user");
+
+    await expect(loginPage.heading).toBeVisible();
+    await expect(page.getByRole("button", { name: "Login as User" })).toBeVisible();
+    await expect(loginPage.createAccountLink).toBeVisible();
+    await expect(loginPage.createAccountLink).toHaveAttribute("href", "/register");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// TC-03: /admin/login UI — no signup link
+// ---------------------------------------------------------------------------
+test.describe("/admin/login UI", () => {
+  test("TC-03 Login as Administrator button present, NO Create an account link", async ({
+    page,
+  }) => {
+    const loginPage = new LoginPage(page);
+    await loginPage.goto("admin");
+
+    await expect(loginPage.heading).toBeVisible();
+    await expect(page.getByRole("button", { name: "Login as Administrator" })).toBeVisible();
+    // Signup link must not exist at all on the admin portal
+    await expect(loginPage.createAccountLink).not.toBeAttached();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// TC-04: User login happy path
+// ---------------------------------------------------------------------------
+test.describe("User login happy path", () => {
+  test("TC-04 demo user logs in at /login → /concerts, navbar shows email, no Admin link", async ({
+    page,
+  }) => {
+    const loginPage = new LoginPage(page);
+    const navbar = new NavbarPage(page);
+
+    await loginPage.goto("user");
+
+    await test.step("fill and submit login form", async () => {
+      await loginPage.fillAndSubmit(
+        SEEDS.user.email,
+        SEEDS.user.password,
+        "Login as User",
+      );
+    });
+
+    await test.step("redirected to /concerts", async () => {
+      await expect(page).toHaveURL("/concerts", { timeout: 10_000 });
+    });
+
+    await test.step("navbar shows user email", async () => {
+      await expect(navbar.emailLocator(SEEDS.user.email)).toBeVisible();
+    });
+
+    await test.step("no Admin link in navbar for USER role", async () => {
+      await expect(navbar.adminLink).not.toBeAttached();
+    });
+
+    await test.step("dw_token set in localStorage", async () => {
+      const token = await getStoredToken(page);
+      expect(token).toBeTruthy();
+    });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// TC-05: Admin login happy path
+// ---------------------------------------------------------------------------
+test.describe("Admin login happy path", () => {
+  test("TC-05 admin logs in at /admin/login → /admin/concerts, navbar shows Admin link + email", async ({
+    page,
+  }) => {
+    const loginPage = new LoginPage(page);
+    const navbar = new NavbarPage(page);
+
+    await loginPage.goto("admin");
+
+    await test.step("fill and submit admin login form", async () => {
+      await loginPage.fillAndSubmit(
+        SEEDS.admin.email,
+        SEEDS.admin.password,
+        "Login as Administrator",
+      );
+    });
+
+    await test.step("redirected to /admin/concerts", async () => {
+      await expect(page).toHaveURL("/admin/concerts", { timeout: 10_000 });
+    });
+
+    await test.step("navbar shows Admin link (ADMIN role)", async () => {
+      await expect(navbar.adminLink).toBeVisible();
+    });
+
+    await test.step("navbar shows admin email", async () => {
+      await expect(navbar.emailLocator(SEEDS.admin.email)).toBeVisible();
+    });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// TC-06: Lenient wrong-portal — USER at /admin/login → /concerts (not blocked)
+// ---------------------------------------------------------------------------
+test.describe("Lenient wrong-portal redirect", () => {
+  test("TC-06 USER credentials at /admin/login → redirected to /concerts, not blocked", async ({
+    page,
+  }) => {
+    const loginPage = new LoginPage(page);
+
+    await loginPage.goto("admin");
+    await loginPage.fillAndSubmit(
+      SEEDS.user.email,
+      SEEDS.user.password,
+      "Login as Administrator",
+    );
+
+    // The JWT role is USER, so the lenient redirect sends them to /concerts
+    await expect(page).toHaveURL("/concerts", { timeout: 10_000 });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// TC-07: Wrong password — error toast, stays on /login, no token stored
+// ---------------------------------------------------------------------------
+test.describe("Wrong password", () => {
+  test("TC-07 bad password shows Invalid credentials toast, stays on /login, no token", async ({
+    page,
+  }) => {
+    const loginPage = new LoginPage(page);
+    await loginPage.goto("user");
+
+    await test.step("submit with wrong password", async () => {
+      await loginPage.fillAndSubmit(
+        SEEDS.user.email,
+        "wrongpassword", // valid length but wrong credential
+        "Login as User",
+      );
+    });
+
+    await test.step("toast shows Invalid credentials", async () => {
+      await expectToast(page, "Invalid credentials");
+    });
+
+    await test.step("URL stays at /login", async () => {
+      await expect(page).toHaveURL("/login");
+    });
+
+    await test.step("no token stored in localStorage", async () => {
+      const token = await getStoredToken(page);
+      expect(token).toBeNull();
+    });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// TC-08: Signup happy path + login with new account
+// ---------------------------------------------------------------------------
+test.describe("Signup happy path", () => {
+  test("TC-08 register with unique email → redirects to /login + success toast, then login works", async ({
+    page,
+  }) => {
+    const registerPage = new RegisterPage(page);
+    const loginPage = new LoginPage(page);
+    const newEmail = uniqueEmail();
+    const newPassword = "NewPass1!";
+
+    await registerPage.goto();
+
+    await test.step("register form heading is Sign Up", async () => {
+      await expect(registerPage.heading).toBeVisible();
+    });
+
+    await test.step("fill and submit registration form", async () => {
+      await registerPage.fillAndSubmit({
+        fullName: "E2E Test User",
+        email: newEmail,
+        password: newPassword,
+        confirmPassword: newPassword,
+      });
+    });
+
+    await test.step("redirected to /login after registration", async () => {
+      await expect(page).toHaveURL("/login", { timeout: 10_000 });
+    });
+
+    await test.step("success toast shown", async () => {
+      await expectToast(page, "Account created. Please log in.");
+    });
+
+    await test.step("new account can log in", async () => {
+      await loginPage.fillAndSubmit(newEmail, newPassword, "Login as User");
+      await expect(page).toHaveURL("/concerts", { timeout: 10_000 });
+    });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// TC-09: Client-side validation (zod, fires before API call)
+// ---------------------------------------------------------------------------
+test.describe("Client-side validation", () => {
+  test("TC-09a invalid email format shows inline error on /login", async ({ page }) => {
+    const loginPage = new LoginPage(page);
+    await loginPage.goto("user");
+
+    await loginPage.emailInput.fill("not-an-email");
+    await loginPage.emailInput.blur(); // onTouched mode triggers on blur
+    await expect(page.getByText("Enter a valid email address")).toBeVisible();
+  });
+
+  test("TC-09b empty email shows Email is required on /login", async ({ page }) => {
+    const loginPage = new LoginPage(page);
+    await loginPage.goto("user");
+
+    // Touch and blur without filling to trigger required error
+    await loginPage.emailInput.focus();
+    await loginPage.emailInput.blur();
+    await expect(page.getByText("Email is required")).toBeVisible();
+  });
+
+  test("TC-09c empty password shows Password is required on /login", async ({ page }) => {
+    await page.goto("/login");
+    // Use placeholder to target the password input specifically (avoids ambiguity with
+    // the eye-toggle button whose aria-label also contains "password")
+    const passwordInput = page.getByPlaceholder("Enter your Password");
+    await passwordInput.focus();
+    await passwordInput.blur();
+    await expect(page.getByText("Password is required")).toBeVisible();
+  });
+
+  test("TC-09d register: mismatched passwords shows Passwords do not match", async ({
+    page,
+  }) => {
+    const registerPage = new RegisterPage(page);
+    await registerPage.goto();
+
+    await registerPage.fullNameInput.fill("Test User");
+    await registerPage.emailInput.fill("mismatch@test.local");
+    await registerPage.passwordInput.fill("password123");
+    await registerPage.confirmPasswordInput.fill("differentpassword");
+    // Submit to trigger the refine() check
+    await registerPage.submitButton.click();
+
+    await expect(page.getByText("Passwords do not match")).toBeVisible();
+  });
+
+  test("TC-09e register: empty form submission shows required errors", async ({ page }) => {
+    const registerPage = new RegisterPage(page);
+    await registerPage.goto();
+
+    // Click submit on completely empty form
+    await registerPage.submitButton.click();
+
+    // Expect at minimum the email required error (all fields are required)
+    await expect(page.getByText("Email is required")).toBeVisible();
+  });
+
+  test("TC-09f register: full name too short shows length error", async ({ page }) => {
+    const registerPage = new RegisterPage(page);
+    await registerPage.goto();
+
+    await registerPage.fullNameInput.fill("A"); // min 2 chars
+    await registerPage.fullNameInput.blur();
+    await expect(page.getByText("Full name must be at least 2 characters")).toBeVisible();
+  });
+
+  test("TC-09g register: password too short shows length error", async ({ page }) => {
+    const registerPage = new RegisterPage(page);
+    await registerPage.goto();
+
+    await registerPage.passwordInput.fill("abc"); // min 6 chars
+    await registerPage.passwordInput.blur();
+    await expect(page.getByText("Password must be at least 6 characters")).toBeVisible();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// TC-10: Protected-route guard redirects unauthenticated users to /login
+// ---------------------------------------------------------------------------
+test.describe("Protected-route guard", () => {
+  test("TC-10a /concerts redirects to /login when no token", async ({ page }) => {
+    // Fresh context = no localStorage token
+    await page.goto("/concerts");
+    await expect(page).toHaveURL("/login", { timeout: 8_000 });
+  });
+
+  test("TC-10b /admin/concerts redirects to /login when no token", async ({ page }) => {
+    await page.goto("/admin/concerts");
+    await expect(page).toHaveURL("/login", { timeout: 8_000 });
+  });
+
+  test("TC-10c clearing token mid-session and re-navigating triggers guard", async ({
+    page,
+  }) => {
+    // Log in first
+    await page.goto("/login");
+    await page.getByLabel("Email").fill(SEEDS.user.email);
+    await page.getByPlaceholder("Enter your Password").fill(SEEDS.user.password);
+    await page.getByRole("button", { name: "Login as User" }).click();
+    await expect(page).toHaveURL("/concerts", { timeout: 10_000 });
+
+    // Simulate token loss (e.g. expired/cleared)
+    await clearStoredToken(page);
+
+    // Navigate to protected page — guard should kick in
+    await page.goto("/concerts");
+    await expect(page).toHaveURL("/login", { timeout: 8_000 });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// TC-11: Password show/hide toggle
+// ---------------------------------------------------------------------------
+test.describe("Password show/hide toggle", () => {
+  test("TC-11 clicking eye toggle flips password input type between password and text", async ({
+    page,
+  }) => {
+    await page.goto("/login");
+
+    // Use placeholder to uniquely target the password input (not the eye-toggle button)
+    const passwordField = page.getByPlaceholder("Enter your Password");
+    const showToggle = page.getByRole("button", { name: "Show password" });
+    const hideToggle = page.getByRole("button", { name: "Hide password" });
+
+    await test.step("password input starts as type=password", async () => {
+      await expect(passwordField).toHaveAttribute("type", "password");
+      await expect(showToggle).toBeVisible();
+    });
+
+    await test.step("clicking Show password toggles type to text", async () => {
+      await showToggle.click();
+      await expect(passwordField).toHaveAttribute("type", "text");
+      await expect(hideToggle).toBeVisible();
+    });
+
+    await test.step("clicking Hide password toggles back to type=password", async () => {
+      await hideToggle.click();
+      await expect(passwordField).toHaveAttribute("type", "password");
+      await expect(showToggle).toBeVisible();
+    });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// TC-12: Logout
+// ---------------------------------------------------------------------------
+test.describe("Logout", () => {
+  test("TC-12 logout clears dw_token from localStorage and redirects to /login", async ({
+    page,
+  }) => {
+    const navbar = new NavbarPage(page);
+
+    await test.step("log in as demo user", async () => {
+      await page.goto("/login");
+      await page.getByLabel("Email").fill(SEEDS.user.email);
+      await page.getByPlaceholder("Enter your Password").fill(SEEDS.user.password);
+      await page.getByRole("button", { name: "Login as User" }).click();
+      await expect(page).toHaveURL("/concerts", { timeout: 10_000 });
+    });
+
+    await test.step("token is present before logout", async () => {
+      const token = await getStoredToken(page);
+      expect(token).toBeTruthy();
+    });
+
+    await test.step("click Logout", async () => {
+      await navbar.logoutButton.click();
+    });
+
+    await test.step("redirected to /login after logout", async () => {
+      await expect(page).toHaveURL("/login", { timeout: 8_000 });
+    });
+
+    await test.step("dw_token is removed from localStorage", async () => {
+      const token = await page.evaluate((key) => window.localStorage.getItem(key), TOKEN_KEY);
+      expect(token).toBeNull();
+    });
+  });
+});
