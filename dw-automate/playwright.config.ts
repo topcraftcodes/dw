@@ -23,6 +23,9 @@ const DW_WEB_DIR = path.resolve(__dirname, "../dw-web");
 
 export default defineConfig({
   testDir: "./tests",
+  // Warm the stack (wait + prime routes/DB pool) before any test so the first
+  // test never pays cold-start latency — eliminates the post-restart flakiness.
+  globalSetup: "./tests/global-setup.ts",
   fullyParallel: false, // auth tests share DB state; run serially to avoid races
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
