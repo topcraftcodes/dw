@@ -1,0 +1,14 @@
+import { AuthLayout } from "@/components/auth/auth-layout";
+import { LoginForm } from "@/components/auth/login-form";
+
+export default function AdminLoginPage() {
+  return (
+    <AuthLayout>
+      <LoginForm
+        ctaLabel="Login as Administrator"
+        successRedirect="/admin/concerts"
+        showSignupLink={false}
+      />
+    </AuthLayout>
+  );
+}

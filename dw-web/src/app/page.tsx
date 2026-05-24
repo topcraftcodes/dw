@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { AccessLevelCard } from "@/components/access-level-card";
 import { BrandMark } from "@/components/brand-mark";
 
@@ -20,20 +21,27 @@ export default function Home() {
         </p>
 
         <div className="mt-10 grid w-full max-w-[960px] grid-cols-1 gap-10 md:grid-cols-2">
-          <AccessLevelCard
-            variant="default"
-            iconSrc="/icons/profile-box.svg"
-            title="User"
-            description={DESCRIPTION}
-            ctaLabel="Enter Workspace"
-          />
-          <AccessLevelCard
-            variant="secondary"
-            iconSrc="/icons/profile-setting.svg"
-            title="Administrator"
-            description={DESCRIPTION}
-            ctaLabel="Enter Portal"
-          />
+          {/* User card — CTA navigates to /login */}
+          <Link href="/login" className="block w-full">
+            <AccessLevelCard
+              variant="default"
+              iconSrc="/icons/profile-box.svg"
+              title="User"
+              description={DESCRIPTION}
+              ctaLabel="Enter Workspace"
+            />
+          </Link>
+
+          {/* Administrator card — CTA navigates to /admin/login */}
+          <Link href="/admin/login" className="block w-full">
+            <AccessLevelCard
+              variant="secondary"
+              iconSrc="/icons/profile-setting.svg"
+              title="Administrator"
+              description={DESCRIPTION}
+              ctaLabel="Enter Portal"
+            />
+          </Link>
         </div>
       </main>
     </div>

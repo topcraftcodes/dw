@@ -96,3 +96,23 @@ Nest is an MIT-licensed open source project. It can grow thanks to the sponsors 
 ## License
 
 Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+
+---
+
+## Default seeded accounts
+
+> **DEV ONLY** — these credentials are inserted by `npx prisma db seed` and exist solely for local development and assessment review. Remove or rotate them before deploying to any shared or production environment.
+
+Run the seed:
+
+```bash
+npx prisma db push   # sync schema
+npx prisma db seed   # seed RBAC + accounts
+```
+
+| Role  | Email             | Password    | Portal              |
+|-------|-------------------|-------------|---------------------|
+| ADMIN | admin@dw.local    | Admin#2025  | /admin/login        |
+| USER  | demo@dw.local     | Demo#2025   | /login              |
+
+The seed is idempotent — re-running it is safe. If an account already exists (matched by email), the row is skipped (`ON CONFLICT (email) DO NOTHING`); the existing password is not overwritten.

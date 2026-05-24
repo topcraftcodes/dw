@@ -1,7 +1,7 @@
 /**
- * Prisma seed — RBAC reference data
+ * Prisma seed — RBAC reference data + default dev accounts
  *
- * Seeds Role, Permission, and RolePermission rows using raw SQL via the `pg`
+ * Seeds Role, Permission, RolePermission rows using raw SQL via the `pg`
  * driver. This avoids Prisma 7's ESM/Node-24 ts-node incompatibilities and is
  * the most reliable approach for a compile-free seed run.
  *
@@ -23,11 +23,17 @@
  * Idempotency: all INSERTs use ON CONFLICT DO NOTHING / DO UPDATE so
  *   re-running `prisma db seed` is always safe.
  *
+ * Default dev accounts:
+ *   See the DEFAULT_USERS array below for credentials. These are DEV-ONLY
+ *   defaults — change or remove them before deploying to any shared environment.
+ *   Documented in .env.example and README.md under "Default seeded accounts".
+ *
  * Run with:
  *   npx prisma db seed
  */
 
 import "dotenv/config";
+import bcrypt from "bcrypt";
 import { Client } from "pg";
 
 const DATABASE_URL = process.env["DATABASE_URL"];
@@ -49,6 +55,17 @@ const PERMISSIONS: Array<{ code: string; description: string }> = [
   { code: "RESERVATION_READ_OWN",   description: "View own reservation history" },
   { code: "RESERVATION_READ_ALL",   description: "View all reservations across all users (admin audit trail)" },
   { code: "ADMIN_PAGE_ACCESS",      description: "Access /admin frontend pages" },
+];
+
+// ---------------------------------------------------------------------------
+// Default dev accounts — DEV ONLY, seed-only admins are the project standard.
+// Passwords must be >= 6 chars (RegisterDto MinLength constraint).
+// roleId is resolved at runtime via a subquery; no hardcoded UUIDs here.
+// ---------------------------------------------------------------------------
+
+const DEFAULT_USERS: Array<{ email: string; password: string; role: string }> = [
+  { email: "admin@dw.local",  password: "Admin#2025",  role: "ADMIN" },
+  { email: "demo@dw.local",   password: "Demo#2025",   role: "USER"  },
 ];
 
 // Role → permission codes. ADMIN has all eight; USER has four read/own ops.
@@ -121,6 +138,29 @@ async function main() {
       }
 
       console.log(`  Upserted role "${roleName}" with ${permCodes.length} permissions`);
+    }
+
+    // 3. Seed default dev accounts.
+    //    - bcrypt hash is computed in JS (10 rounds, same as AuthService).
+    //    - roleId is resolved by a subquery on Role.name — no hardcoded UUIDs.
+    //    - ON CONFLICT (email) DO NOTHING makes this fully idempotent; running
+    //      the seed again never overwrites an existing account's password.
+    console.log("Seeding default dev accounts...");
+
+    for (const { email, password, role } of DEFAULT_USERS) {
+      const hash = await bcrypt.hash(password, 10);
+      const result = await client.query<{ email: string }>(
+        `INSERT INTO "User" (id, email, password, "roleId")
+         SELECT gen_random_uuid(), $1, $2, (SELECT id FROM "Role" WHERE name = $3)
+         ON CONFLICT (email) DO NOTHING
+         RETURNING email`,
+        [email, hash, role],
+      );
+      if (result.rowCount && result.rowCount > 0) {
+        console.log(`  Created ${role} account: ${email}`);
+      } else {
+        console.log(`  Skipped (already exists): ${email}`);
+      }
     }
 
     console.log("Seed complete.");
