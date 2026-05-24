@@ -1,4 +1,5 @@
 import { QueryClient } from "@tanstack/react-query";
+import { HttpError } from "@/lib/http-error";
 
 export function makeQueryClient(): QueryClient {
   return new QueryClient({
@@ -6,8 +7,9 @@ export function makeQueryClient(): QueryClient {
       queries: {
         staleTime: 30_000,
         gcTime: 5 * 60_000,
-        retry: (failureCount, error: unknown) => {
-          const status = (error as { status?: number } | undefined)?.status ?? 0;
+        retry: (failureCount: number, error: Error) => {
+          // Don't retry client errors (4xx); they won't succeed on retry.
+          const status = error instanceof HttpError ? error.status : 0;
           if (status >= 400 && status < 500) return false;
           return failureCount < 2;
         },

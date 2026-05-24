@@ -11,7 +11,8 @@
  */
 
 import { cookies } from "next/headers";
-import { serverApiFetch } from "@/lib/server-api";
+import { readApiErrorMessage, serverApiFetch } from "@/lib/server-api";
+import { accessTokenResponseSchema, loginBodySchema } from "@/lib/auth-schemas";
 import {
   SESSION_COOKIE,
   cookieMaxAge,
@@ -20,26 +21,18 @@ import {
 } from "@/lib/session.server";
 
 export async function POST(request: Request): Promise<Response> {
-  let body: { email?: unknown; password?: unknown; portal?: unknown };
-  try {
-    body = (await request.json()) as {
-      email?: unknown;
-      password?: unknown;
-      portal?: unknown;
-    };
-  } catch {
-    return Response.json({ message: "Invalid request body" }, { status: 400 });
+  const parsed = loginBodySchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    return Response.json(
+      { message: "A valid email and password are required" },
+      { status: 400 },
+    );
   }
-
-  const { email, password, portal } = body;
-  if (typeof email !== "string" || typeof password !== "string") {
-    return Response.json({ message: "email and password are required" }, { status: 400 });
-  }
+  const { email, password, portal } = parsed.data;
 
   // Which portal the form was submitted from. When present, we enforce strict
   // portal separation below: the account's real role must match the portal.
-  const expectedRole =
-    portal === "USER" || portal === "ADMIN" ? portal : null;
+  const expectedRole = portal ?? null;
 
   // Forward credentials to dw-api (server-to-server — token stays on server).
   const apiRes = await serverApiFetch("/auth/login", {
@@ -48,16 +41,17 @@ export async function POST(request: Request): Promise<Response> {
   });
 
   if (!apiRes.ok) {
-    const errData = (await apiRes.json().catch(() => ({}))) as {
-      message?: string | string[];
-    };
-    const message = Array.isArray(errData.message)
-      ? errData.message.join(", ")
-      : (errData.message ?? "Login failed");
+    const message = await readApiErrorMessage(apiRes, "Login failed");
     return Response.json({ message }, { status: apiRes.status });
   }
 
-  const { accessToken } = (await apiRes.json()) as { accessToken: string };
+  const tokenParsed = accessTokenResponseSchema.safeParse(
+    await apiRes.json().catch(() => null),
+  );
+  if (!tokenParsed.success) {
+    return Response.json({ message: "Login failed" }, { status: 502 });
+  }
+  const { accessToken } = tokenParsed.data;
 
   // Verify + decode the token server-side — never expose it to the browser.
   const user = await verifySessionToken(accessToken);

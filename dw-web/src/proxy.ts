@@ -29,6 +29,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { jwtVerify } from "jose";
+import { sessionPayloadSchema, type Role, type SessionUser } from "@/lib/auth-schemas";
 
 /** Must match SESSION_COOKIE in lib/session.server.ts */
 const SESSION_COOKIE = "dw_session";
@@ -36,24 +37,18 @@ const SESSION_COOKIE = "dw_session";
 // ---------------------------------------------------------------------------
 // Route classification
 // ---------------------------------------------------------------------------
-const PROTECTED_USER_ROUTES = ["/concerts"];
-const PROTECTED_ADMIN_ROUTES = ["/admin/concerts"];
+const PROTECTED_USER_ROUTES = ["/concerts", "/my-reservations"];
+const PROTECTED_ADMIN_ROUTES = ["/admin/concerts", "/admin/history"];
 const PUBLIC_REDIRECT_ROUTES = ["/", "/login", "/admin/login"];
 
-function roleHome(role: "USER" | "ADMIN"): string {
+function roleHome(role: Role): string {
   return role === "ADMIN" ? "/admin/concerts" : "/concerts";
 }
 
 // ---------------------------------------------------------------------------
 // JWT verification (jose — Web-Crypto, works in Node.js runtime)
 // ---------------------------------------------------------------------------
-interface JwtPayload {
-  sub: string;
-  email: string;
-  role: "USER" | "ADMIN";
-}
-
-async function getSession(request: NextRequest): Promise<JwtPayload | null> {
+async function getSession(request: NextRequest): Promise<SessionUser | null> {
   const token = request.cookies.get(SESSION_COOKIE)?.value;
   if (!token) return null;
 
@@ -64,15 +59,9 @@ async function getSession(request: NextRequest): Promise<JwtPayload | null> {
     const { payload } = await jwtVerify(token, new TextEncoder().encode(secret), {
       algorithms: ["HS256"],
     });
-    const { sub, email, role } = payload as Record<string, unknown>;
-    if (
-      typeof sub !== "string" ||
-      typeof email !== "string" ||
-      (role !== "USER" && role !== "ADMIN")
-    ) {
-      return null;
-    }
-    return { sub, email, role };
+    // Parse the verified claims into a precise SessionUser — no `unknown`.
+    const parsed = sessionPayloadSchema.safeParse(payload);
+    return parsed.success ? parsed.data : null;
   } catch {
     return null;
   }

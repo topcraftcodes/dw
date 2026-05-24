@@ -6,20 +6,18 @@
  * client navigates to /login after success (same as before).
  */
 
-import { serverApiFetch } from "@/lib/server-api";
+import { readApiErrorMessage, serverApiFetch } from "@/lib/server-api";
+import { registerBodySchema } from "@/lib/auth-schemas";
 
 export async function POST(request: Request): Promise<Response> {
-  let body: { email?: unknown; password?: unknown };
-  try {
-    body = (await request.json()) as { email?: unknown; password?: unknown };
-  } catch {
-    return Response.json({ message: "Invalid request body" }, { status: 400 });
+  const parsed = registerBodySchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    return Response.json(
+      { message: "A valid email and password are required" },
+      { status: 400 },
+    );
   }
-
-  const { email, password } = body;
-  if (typeof email !== "string" || typeof password !== "string") {
-    return Response.json({ message: "email and password are required" }, { status: 400 });
-  }
+  const { email, password } = parsed.data;
 
   const apiRes = await serverApiFetch("/auth/register", {
     method: "POST",
@@ -27,16 +25,12 @@ export async function POST(request: Request): Promise<Response> {
   });
 
   if (!apiRes.ok) {
-    const errData = (await apiRes.json().catch(() => ({}))) as {
-      message?: string | string[];
-    };
-    const message = Array.isArray(errData.message)
-      ? errData.message.join(", ")
-      : (errData.message ?? "Registration failed");
+    const message = await readApiErrorMessage(apiRes, "Registration failed");
     return Response.json({ message }, { status: apiRes.status });
   }
 
-  // dw-api returns { id, email, role } — proxy it as-is (no sensitive data).
-  const data = await apiRes.json();
-  return Response.json(data, { status: 201 });
+  // Registration does NOT auto-login. dw-api returns a token, but we must NOT
+  // forward it to the browser (it would land in JS). The client navigates to
+  // /login after success — return only a status flag.
+  return Response.json({ ok: true }, { status: 201 });
 }

@@ -22,11 +22,20 @@ export function Navbar() {
   const { user, logout } = useAuth();
   const pathname = usePathname();
 
-  // Do not render navbar on auth pages or the landing page.
-  const authPaths = ["/login", "/admin/login", "/register", "/admin/register"];
-  const isAuthPage =
-    authPaths.includes(pathname) || pathname === "/";
-  if (isAuthPage) return null;
+  // Do not render navbar on auth pages, the landing page, or authenticated
+  // app pages that use the sidebar layout instead.
+  const suppressedPrefixes = [
+    "/concerts",
+    "/my-reservations",
+    "/admin/concerts",
+    "/admin/history",
+    "/admin/",
+  ];
+  const suppressedExact = ["/login", "/admin/login", "/register", "/admin/register", "/"];
+  const isSuppressed =
+    suppressedExact.includes(pathname) ||
+    suppressedPrefixes.some((p) => pathname === p || pathname.startsWith(p));
+  if (isSuppressed) return null;
 
   // If user is not yet hydrated (SSR/initial render), render a minimal bar
   // to avoid layout shift. The guard on the page itself handles the redirect.

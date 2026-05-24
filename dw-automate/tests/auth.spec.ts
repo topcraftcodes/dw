@@ -21,6 +21,7 @@ import { LandingPage } from "./pages/LandingPage";
 import { LoginPage } from "./pages/LoginPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { NavbarPage } from "./pages/NavbarPage";
+import { SidebarPage } from "./pages/SidebarPage";
 import {
   SEEDS,
   SESSION_COOKIE_NAME,
@@ -110,12 +111,12 @@ test.describe("/admin/login UI", () => {
 // TC-04: User login happy path — cookie security assertions
 // ---------------------------------------------------------------------------
 test.describe("User login happy path", () => {
-  test("TC-04 demo user logs in at /login → /concerts, navbar shows email, no Admin link, cookie is HttpOnly", async ({
+  test("TC-04 demo user logs in at /login → /concerts, sidebar shows User role + no History link, cookie is HttpOnly", async ({
     page,
     context,
   }) => {
     const loginPage = new LoginPage(page);
-    const navbar = new NavbarPage(page);
+    const sidebar = new SidebarPage(page);
 
     await loginPage.goto("user");
 
@@ -131,12 +132,16 @@ test.describe("User login happy path", () => {
       await expect(page).toHaveURL("/concerts", { timeout: 10_000 });
     });
 
-    await test.step("navbar shows user email", async () => {
-      await expect(navbar.emailLocator(SEEDS.user.email)).toBeVisible();
+    await test.step("sidebar brand heading shows 'User' role", async () => {
+      await expect(sidebar.brandHeading).toHaveText("User");
     });
 
-    await test.step("no Admin link in navbar for USER role", async () => {
-      await expect(navbar.adminLink).not.toBeAttached();
+    await test.step("sidebar has no History link (USER role only has Home)", async () => {
+      await expect(sidebar.historyLink).not.toBeAttached();
+    });
+
+    await test.step("sidebar Logout button is present", async () => {
+      await expect(sidebar.logoutButton).toBeVisible();
     });
 
     await test.step("JWT is NOT in localStorage", async () => {
@@ -165,12 +170,12 @@ test.describe("User login happy path", () => {
 // TC-05: Admin login happy path — cookie security assertions
 // ---------------------------------------------------------------------------
 test.describe("Admin login happy path", () => {
-  test("TC-05 admin logs in at /admin/login → /admin/concerts, navbar shows Admin link + email, cookie is HttpOnly", async ({
+  test("TC-05 admin logs in at /admin/login → /admin/concerts, sidebar shows Admin role + History link, cookie is HttpOnly", async ({
     page,
     context,
   }) => {
     const loginPage = new LoginPage(page);
-    const navbar = new NavbarPage(page);
+    const sidebar = new SidebarPage(page);
 
     await loginPage.goto("admin");
 
@@ -186,12 +191,16 @@ test.describe("Admin login happy path", () => {
       await expect(page).toHaveURL("/admin/concerts", { timeout: 10_000 });
     });
 
-    await test.step("navbar shows Admin link (ADMIN role)", async () => {
-      await expect(navbar.adminLink).toBeVisible();
+    await test.step("sidebar brand heading shows 'Admin' role", async () => {
+      await expect(sidebar.brandHeading).toHaveText("Admin");
     });
 
-    await test.step("navbar shows admin email", async () => {
-      await expect(navbar.emailLocator(SEEDS.admin.email)).toBeVisible();
+    await test.step("sidebar has History link (ADMIN role)", async () => {
+      await expect(sidebar.historyLink).toBeVisible();
+    });
+
+    await test.step("sidebar Logout button is present", async () => {
+      await expect(sidebar.logoutButton).toBeVisible();
     });
 
     await test.step("JWT not in localStorage or document.cookie", async () => {
@@ -475,11 +484,11 @@ test.describe("Password show/hide toggle", () => {
 // TC-12: Logout — cookie cleared, redirected to /, token not in JS
 // ---------------------------------------------------------------------------
 test.describe("Logout", () => {
-  test("TC-12 logout expires dw_session cookie and redirects to landing /", async ({
+  test("TC-12 logout via sidebar Logout button expires dw_session cookie and redirects to landing /", async ({
     page,
     context,
   }) => {
-    const navbar = new NavbarPage(page);
+    const sidebar = new SidebarPage(page);
 
     await test.step("log in as demo user", async () => {
       await page.goto("/login");
@@ -500,8 +509,12 @@ test.describe("Logout", () => {
       expect(token, "token must not be in localStorage").toBeNull();
     });
 
-    await test.step("click Logout", async () => {
-      await navbar.logoutButton.click();
+    await test.step("sidebar Logout button is visible", async () => {
+      await expect(sidebar.logoutButton).toBeVisible();
+    });
+
+    await test.step("click sidebar Logout", async () => {
+      await sidebar.logout();
     });
 
     await test.step("redirected to landing / after logout", async () => {
@@ -566,12 +579,12 @@ test.describe("/admin/register UI", () => {
 // TC-14: Admin signup happy path + end-to-end role verification
 // ---------------------------------------------------------------------------
 test.describe("Admin signup happy path", () => {
-  test("TC-14 register at /admin/register → toast + redirect to /admin/login, then new admin can log in → /admin/concerts with Admin nav link", async ({
+  test("TC-14 register at /admin/register → toast + redirect to /admin/login, then new admin can log in → /admin/concerts with Admin sidebar", async ({
     page,
   }) => {
     const registerPage = new RegisterPage(page);
     const loginPage = new LoginPage(page);
-    const navbar = new NavbarPage(page);
+    const sidebar = new SidebarPage(page);
     const newEmail = uniqueEmail();
     const newPassword = "AdminP1!";
 
@@ -599,12 +612,12 @@ test.describe("Admin signup happy path", () => {
       await expect(page).toHaveURL("/admin/concerts", { timeout: 10_000 });
     });
 
-    await test.step("navbar shows Admin link (confirms ADMIN role)", async () => {
-      await expect(navbar.adminLink).toBeVisible();
+    await test.step("sidebar brand heading shows 'Admin' (confirms ADMIN role)", async () => {
+      await expect(sidebar.brandHeading).toHaveText("Admin");
     });
 
-    await test.step("navbar shows new admin email", async () => {
-      await expect(navbar.emailLocator(newEmail)).toBeVisible();
+    await test.step("sidebar has History link (ADMIN-only nav item)", async () => {
+      await expect(sidebar.historyLink).toBeVisible();
     });
   });
 });

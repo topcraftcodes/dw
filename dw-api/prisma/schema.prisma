@@ -104,6 +104,12 @@ enum ReservationStatus {
   CANCELLED
 }
 
+// ReservationAction: the two lifecycle events written to the audit log.
+enum ReservationAction {
+  RESERVE
+  CANCEL
+}
+
 // ---------------------------------------------------------------------------
 // Reservation: 1-per-user-per-concert enforced at DB level via @@unique.
 // onDelete: Cascade from Concert so deleting a concert cleans up reservations.
@@ -120,4 +126,32 @@ model Reservation {
 
   // DB-level double-book guard. Service catches P2002 and re-throws 409.
   @@unique([userId, concertId])
+}
+
+// ---------------------------------------------------------------------------
+// ReservationEvent: append-only audit log (denormalized for history durability)
+//
+// DESIGN NOTE — Denormalization:
+//   userEmail and concertName are copied at write time so that the history view
+//   remains accurate even after a user changes their email or a concert is
+//   deleted. The Reservation row CASCADE-deletes with the Concert, but this
+//   event log is untouched — concerts can be deleted without losing audit trail.
+//
+//   concertId is nullable: if a concert is deleted after the event was written,
+//   the event row stays intact (concertName still readable); the FK is NOT
+//   enforced at DB level (no relation defined) precisely to allow orphaned
+//   events after concert deletion.
+//
+// Each reserve and each cancel writes one row inside the same $transaction as
+// the corresponding Reservation + seat-counter mutation.
+// ---------------------------------------------------------------------------
+
+model ReservationEvent {
+  id          String            @id @default(uuid(7)) @db.Uuid
+  userId      String            @db.Uuid
+  userEmail   String            // denormalized — survives user email changes
+  concertId   String?           @db.Uuid
+  concertName String            // denormalized — survives concert deletion
+  action      ReservationAction
+  createdAt   DateTime          @default(now())
 }

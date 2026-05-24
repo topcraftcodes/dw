@@ -4,6 +4,9 @@ import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { AuthModule } from './auth/auth.module.js';
+import { ConcertsModule } from './concerts/concerts.module.js';
+import { ReservationsModule } from './reservations/reservations.module.js';
+import { AdminModule } from './admin/admin.module.js';
 import { JwtAuthGuard } from './auth/guards/jwt-auth.guard.js';
 import { RolesGuard } from './auth/guards/roles.guard.js';
 
@@ -11,6 +14,9 @@ import { RolesGuard } from './auth/guards/roles.guard.js';
   imports: [
     PrismaModule,
     AuthModule,
+    ConcertsModule,
+    ReservationsModule,
+    AdminModule,
   ],
   controllers: [AppController],
   providers: [

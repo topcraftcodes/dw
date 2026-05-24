@@ -6,7 +6,7 @@
   "private": true,
   "license": "UNLICENSED",
   "scripts": {
-    "build": "nest build && node -e \"require('fs').writeFileSync('dist/generated/prisma/package.json', '{\\\"type\\\":\\\"module\\\"}\\n')\"",
+    "build": "nest build && cp generated/prisma/package.json dist/generated/prisma/package.json",
     "poststart:dev": "",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "start": "nest start",

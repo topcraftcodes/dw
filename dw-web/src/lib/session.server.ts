@@ -11,18 +11,15 @@
  */
 
 import { jwtVerify } from "jose";
+import { sessionPayloadSchema, type SessionUser } from "@/lib/auth-schemas";
+
+export type { SessionUser } from "@/lib/auth-schemas";
 
 /** Cookie name used throughout the BFF auth flow. */
 export const SESSION_COOKIE = "dw_session";
 
 /** Fallback session TTL when the token carries no `exp` claim (7 days). */
 const FALLBACK_TTL_SECONDS = 7 * 24 * 60 * 60;
-
-export interface SessionUser {
-  sub: string;
-  email: string;
-  role: "USER" | "ADMIN";
-}
 
 /**
  * Returns the encoded JWT secret key expected by `jose`.
@@ -50,15 +47,9 @@ export async function verifySessionToken(
       algorithms: ["HS256"],
     });
 
-    const { sub, email, role } = payload as Record<string, unknown>;
-    if (
-      typeof sub !== "string" ||
-      typeof email !== "string" ||
-      (role !== "USER" && role !== "ADMIN")
-    ) {
-      return null;
-    }
-    return { sub, email, role };
+    // Parse the verified claims into a precise SessionUser — no `unknown`.
+    const parsed = sessionPayloadSchema.safeParse(payload);
+    return parsed.success ? parsed.data : null;
   } catch {
     // Catches JWTExpired, JWTInvalid, etc.
     return null;

@@ -34,9 +34,26 @@
  * X-Requested-With or double-submit CSRF token here.
  */
 
+import { apiErrorSchema } from "@/lib/auth-schemas";
+
 /** Server-side base URL for dw-api (never exposed to the browser). */
 const API_BASE_URL =
   process.env.API_BASE_URL ?? "http://localhost:3001";
+
+/**
+ * Read a dw-api error response into a single display string. dw-api (NestJS)
+ * returns `{ message: string | string[] }`; class-validator failures arrive as
+ * an array. Parsed with zod so no `unknown`/`any` reaches callers.
+ */
+export async function readApiErrorMessage(
+  res: Response,
+  fallback: string,
+): Promise<string> {
+  const parsed = apiErrorSchema.safeParse(await res.json().catch(() => null));
+  const message = parsed.success ? parsed.data.message : undefined;
+  if (Array.isArray(message)) return message.join(", ");
+  return message ?? fallback;
+}
 
 export interface ServerApiFetchOptions extends Omit<RequestInit, "headers"> {
   /** If provided, attaches as `Authorization: Bearer <token>`. */
