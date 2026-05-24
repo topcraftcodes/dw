@@ -96,6 +96,8 @@ model Concert {
   availableSeats Int           // mutable counter — managed atomically by service
   createdAt      DateTime      @default(now())
   reservations   Reservation[]
+
+  @@index([createdAt])
 }
 
 // ReservationStatus is a finite state machine — stays as an enum, not a table.
@@ -154,4 +156,6 @@ model ReservationEvent {
   concertName String            // denormalized — survives concert deletion
   action      ReservationAction
   createdAt   DateTime          @default(now())
+
+  @@index([createdAt])
 }
