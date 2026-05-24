@@ -18,7 +18,7 @@ cp .env.example .env.local        # API_BASE_URL, JWT_SECRET (must match dw-api)
 npm ci
 npm run dev                       # http://localhost:3000  (needs dw-api on :3001)
 ```
-Checks: `npm run lint`, `npx tsc --noEmit`, `npm run build`. (Unit tests live in `dw-automate` as e2e.)
+Checks: `npm run lint`, `npx tsc --noEmit`, `npm run build`. (Unit-level tests live in `dw-automate` as e2e.)
 
 ---
 
@@ -42,19 +42,16 @@ Browser ──fetch('/api/auth/login')──► dw-web route handler ──► d
 
 ## Routes & pages
 
-```
-┌──────────────────────────┬────────────────────────────────────────────────────┐
-│ Route                    │ Page                                               │
-├──────────────────────────┼────────────────────────────────────────────────────┤
-│ /                        │ landing — "Select Access Level" (User / Admin)     │
-│ /login · /admin/login    │ login portals (split-screen AuthLayout)            │
-│ /register · /admin/register │ sign-up                                         │
-│ (app)/concerts           │ USER — concert cards: Reserve / Cancel / Sold Out  │
-│ (app)/my-reservations    │ USER — reservation history + status badge          │
-│ (app)/admin/concerts     │ ADMIN — stat cards + Overview/Create tabs + delete │
-│ (app)/admin/history      │ ADMIN — reservation audit log table                │
-└──────────────────────────┴────────────────────────────────────────────────────┘
-```
+| Route | Page |
+|---|---|
+| `/` | landing — "Select Access Level" (User / Admin) |
+| `/login` · `/admin/login` | login portals (split-screen `AuthLayout`) |
+| `/register` · `/admin/register` | sign-up |
+| `(app)/concerts` | USER — concert cards: Reserve / Cancel / Sold Out |
+| `(app)/my-reservations` | USER — reservation history + status badge |
+| `(app)/admin/concerts` | ADMIN — stat cards + Overview/Create tabs + delete |
+| `(app)/admin/history` | ADMIN — reservation audit log table |
+
 Authenticated pages live in the `(app)` route group under a left-sidebar `AppShell` (the top navbar is suppressed there). The AppShell also guards the browser back-forward cache: a bfcache restore re-checks `/api/auth/me` and, if logged out, sends you to `/`.
 
 ---
@@ -69,16 +66,13 @@ TanStack Query. Concert / reservation / stats queries use **`staleTime: 0` + `re
 
 Brand colors are CSS tokens in `src/app/globals.css`, mapped via `@theme inline`:
 
-```
-┌──────────────┬──────────┬─────────────────────────────────────────────────┐
-│ Token         │ Value    │ Used for                                        │
-├──────────────┼──────────┼─────────────────────────────────────────────────┤
-│ --brand-secondary │ #0070a4 │ login side-panel + "Enter Workspace" button │
-│ --brand-tertiary  │ #1692ec │ primary actions (Reserve/Login/Save), headings, tabs │
-│ --reserve         │ #00a58b │ admin "Reserve" stat card                   │
-│ --cancel          │ #f96464 │ Cancel button + admin "Cancel" stat         │
-└──────────────┴──────────┴─────────────────────────────────────────────────┘
-```
+| Token | Value | Used for |
+|---|---|---|
+| `--brand-secondary` | `#0070a4` | login side-panel + "Enter Workspace" button |
+| `--brand-tertiary` | `#1692ec` | primary actions (Reserve / Login / Save), concert-name headings, admin tabs |
+| `--reserve` | `#00a58b` | admin "Reserve" stat card |
+| `--cancel` | `#f96464` | Cancel button + admin "Cancel" stat |
+
 Components reference tokens (`bg-tertiary`, `text-reserve`, …) — never raw hex or Tailwind palette classes. Button variants live in `src/components/ui/button.tsx`.
 
 ---
@@ -104,12 +98,10 @@ src/
 
 ## Environment (`.env.local`)
 
-```
-┌───────────────┬──────────────────────┬───────────────────────────────────────────┐
-│ API_BASE_URL  │ http://localhost:3001 │ server-side base for dw-api (in Docker:    │
-│               │                      │   http://dw-api:3001 — service DNS)         │
-│ JWT_SECRET    │ change-me-in-prod    │ verify cookie JWT — MUST match dw-api       │
-│ COOKIE_SECURE │ false                │ false on http://localhost; true behind HTTPS│
-└───────────────┴──────────────────────┴───────────────────────────────────────────┘
-```
-`API_BASE_URL`/`JWT_SECRET` are **server-only** (never `NEXT_PUBLIC_`), so they never ship to the browser.
+| Variable | Example | Purpose |
+|---|---|---|
+| `API_BASE_URL` | `http://localhost:3001` | server-side base for dw-api (in Docker: `http://dw-api:3001` — service DNS) |
+| `JWT_SECRET` | `change-me-in-prod` | verify cookie JWT — **must match** dw-api |
+| `COOKIE_SECURE` | `false` | `false` on http://localhost; `true` behind HTTPS |
+
+`API_BASE_URL` / `JWT_SECRET` are **server-only** (never `NEXT_PUBLIC_`), so they never ship to the browser.

@@ -32,40 +32,29 @@ Other scripts: `npm run test:headed` (watch it run), `npm run test:ui` (Playwrig
 
 ## Layout
 
-```
-┌──────────────────────────┬───────────────────────────────────────────────┐
-│ File / dir               │ Purpose                                       │
-├──────────────────────────┼───────────────────────────────────────────────┤
-│ playwright.config.ts     │ baseURL :3000, serial, globalSetup, webServer │
-│ tests/global-setup.ts    │ wait-for + warm the stack before the suite    │
-│ tests/auth.spec.ts       │ auth, cookie security, portal separation,     │
-│                          │   guards, logout, Switch→Back→landing         │
-│ tests/concerts.spec.ts   │ reserve / cancel / sold-out / admin CRUD /    │
-│                          │   history / stats / role 404s                 │
-│ tests/helpers/           │ login helpers, seeds, cookie + concert utils  │
-│ tests/pages/             │ Page Objects (Login, Sidebar, ConcertList,    │
-│                          │   AdminConcerts, MyReservations, History…)    │
-└──────────────────────────┴───────────────────────────────────────────────┘
-```
+| File / dir | Purpose |
+|---|---|
+| `playwright.config.ts` | baseURL :3000, serial, `globalSetup`, `webServer` |
+| `tests/global-setup.ts` | wait-for + warm the stack before the suite |
+| `tests/auth.spec.ts` | auth, cookie security, portal separation, guards, logout, Switch→Back→landing |
+| `tests/concerts.spec.ts` | reserve / cancel / sold-out / admin CRUD / history / stats / role 404s |
+| `tests/helpers/` | login helpers, seeds, cookie + concert utils |
+| `tests/pages/` | Page Objects (Login, Sidebar, ConcertList, AdminConcerts, MyReservations, History…) |
 
 ---
 
 ## What's covered (47 tests)
 
-```
-┌──────────────┬──────────────────────────────────────────────────────────────┐
-│ Group        │ Highlights                                                   │
-├──────────────┼──────────────────────────────────────────────────────────────┤
-│ Auth         │ login/logout, register, validation, password toggle          │
-│ Cookie sec.  │ JWT is HttpOnly — NOT in localStorage, NOT in document.cookie │
-│ Portal sep.  │ USER creds on admin login (and vice-versa) → "Invalid creds"  │
-│ Concerts     │ reserve flips to Cancel + seats −1; cancel restores; sold-out │
-│ My reserv.   │ status badge ACTIVE → CANCELLED                               │
-│ Admin        │ create / delete (confirm dialog) / reserved-total / stats     │
-│ History      │ Reserve + Cancel rows appear in the audit table               │
-│ Guards       │ no session → landing "/"; wrong role → 404 not found          │
-│ Switch/Back  │ Switch role → browser Back lands on landing "/"               │
-└──────────────┴──────────────────────────────────────────────────────────────┘
-```
+| Group | Highlights |
+|---|---|
+| Auth | login/logout, register, validation, password toggle |
+| Cookie security | JWT is HttpOnly — **not** in localStorage, **not** in `document.cookie` |
+| Portal separation | USER creds on admin login (and vice-versa) → "Invalid credentials" |
+| Concerts | reserve flips to Cancel + seats −1; cancel restores; sold-out |
+| My reservations | status badge ACTIVE → CANCELLED |
+| Admin | create / delete (confirm dialog) / reserved-total / stats |
+| History | Reserve + Cancel rows appear in the audit table |
+| Guards | no session → landing `/`; wrong role → 404 not found |
+| Switch / Back | Switch role → browser Back lands on landing `/` |
 
 Seeded test accounts (from `tests/helpers/auth.ts`): `demo@dw.local` / `Demo#2025` (USER), `admin@dw.local` / `Admin#2025` (ADMIN).

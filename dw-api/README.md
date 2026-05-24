@@ -28,24 +28,15 @@ npm run start:dev                 # watch mode on :3001
 
 ## Data model (`prisma/schema.prisma`)
 
-```
-┌──────────────────┬──────────────────────────────────────────────────────────────┐
-│ Model            │ Notes                                                        │
-├──────────────────┼──────────────────────────────────────────────────────────────┤
-│ Role / Permission│ RBAC as TABLES (not enums). Role.name = "USER" | "ADMIN".    │
-│ User             │ email (unique), bcrypt password, roleId → Role               │
-│ Concert          │ totalSeats (immutable) + availableSeats (STORED atomic       │
-│                  │   counter). DB CHECK: availableSeats BETWEEN 0 AND totalSeats │
-│ Reservation      │ status ACTIVE|CANCELLED; @@unique([userId,concertId])         │
-│                  │   (1-per-user-per-concert); @@index([userId,createdAt])       │
-│                  │   concert onDelete: Cascade                                   │
-│ ReservationEvent │ append-only audit log: action RESERVE|CANCEL, denormalized    │
-│                  │   userEmail + concertName (survives concert deletion);        │
-│                  │   @@index([createdAt])                                        │
-└──────────────────┴──────────────────────────────────────────────────────────────┘
-```
-All PKs are **UUIDv7** (`@db.Uuid`) — time-ordered for index locality on insert.
-`availableSeats` is **stored**, never derived from a count (no N+1 aggregation).
+| Model | Notes |
+|---|---|
+| `Role` / `Permission` | RBAC as **tables** (not enums). `Role.name` = `USER` / `ADMIN`. |
+| `User` | `email` (unique), bcrypt `password`, `roleId` → Role |
+| `Concert` | `totalSeats` (immutable) + `availableSeats` (**stored** atomic counter). DB CHECK: `availableSeats` between 0 and `totalSeats` |
+| `Reservation` | `status` ACTIVE/CANCELLED · `@@unique([userId, concertId])` (1-per-user-per-concert) · `@@index([userId, createdAt])` · concert `onDelete: Cascade` |
+| `ReservationEvent` | append-only audit log: `action` RESERVE/CANCEL, denormalized `userEmail` + `concertName` (survives concert deletion) · `@@index([createdAt])` |
+
+All PKs are **UUIDv7** (`@db.Uuid`) — time-ordered for index locality on insert. `availableSeats` is **stored**, never derived from a count (no N+1 aggregation).
 
 ---
 
@@ -54,8 +45,8 @@ All PKs are **UUIDv7** (`@db.Uuid`) — time-ordered for index locality on inser
 `POST /reservations` and `PATCH /reservations/:id/cancel` each run **one interactive `prisma.$transaction`** wrapping **all three writes** — atomic, all-or-nothing:
 
 **Reserve:**
-1. `findUnique(userId,concertId)` → if an **ACTIVE** row exists → `409` (before touching the counter, no seat leak).
-2. **Atomic conditional decrement:** `updateMany WHERE id=? AND availableSeats > 0 → decrement 1`. `count===0` ⇒ sold-out (`409`) or not-found (`404`). *(updateMany — not update — because Prisma `update` can't take the non-unique `availableSeats>0` guard.)*
+1. `findUnique(userId, concertId)` → if an **ACTIVE** row exists → `409` (before touching the counter, so no seat leak).
+2. **Atomic conditional decrement:** `updateMany WHERE id=? AND availableSeats > 0 → decrement 1`. `count===0` ⇒ sold-out (`409`) or not-found (`404`). *(`updateMany`, not `update`, because Prisma `update` can't take the non-unique `availableSeats > 0` guard.)*
 3. Make it ACTIVE: existing (cancelled) row → `update`; none → `create` (catch `P2002` → `409` race-safety net, which rolls back the decrement).
 4. Write a `RESERVE` audit event (denormalized email + concert name).
 
@@ -92,13 +83,13 @@ See the [root README §5](../README.md#5-api-endpoints) for the full table. Admi
 
 ```
 src/
-  auth/        register/login, JwtStrategy, Jwt+Roles guards, @Public/@Roles
-  concerts/    CRUD; availableSeats set = totalSeats on create
+  auth/         register/login, JwtStrategy, Jwt+Roles guards, @Public/@Roles
+  concerts/     CRUD; availableSeats set = totalSeats on create
   reservations/ atomic reserve/cancel/$transaction + GET /me
-  admin/       audit history + stats (ADMIN only)
-  prisma/      PrismaService (pg driver-adapter, pooled)
-  config/      database.ts — discrete DB_* → connection
-prisma/        schema.prisma, migrations/, seed.ts (idempotent ON CONFLICT)
+  admin/        audit history + stats (ADMIN only)
+  prisma/       PrismaService (pg driver-adapter, pooled)
+  config/       database.ts — discrete DB_* → connection
+prisma/         schema.prisma, migrations/, seed.ts (idempotent ON CONFLICT)
 docker-entrypoint.sh   migrate deploy + seed + start
 ```
 
@@ -106,12 +97,10 @@ docker-entrypoint.sh   migrate deploy + seed + start
 
 ## Environment
 
-```
-┌──────────────────────────────────┬───────────────────────────────────────────┐
-│ DB_HOST DB_PORT DB_USER           │ Postgres connection (discrete fields; a     │
-│ DB_PASSWORD DB_NAME               │   DATABASE_URL override is also supported)  │
-│ JWT_SECRET                        │ HMAC secret — MUST match dw-web              │
-│ JWT_EXPIRES_IN (e.g. 7d)          │ access-token lifetime                       │
-│ PORT (3001) · CORS_ORIGIN         │ listen port · allowed browser origin        │
-└──────────────────────────────────┴───────────────────────────────────────────┘
-```
+| Variable | Example | Purpose |
+|---|---|---|
+| `DB_HOST` / `DB_PORT` / `DB_USER` / `DB_PASSWORD` / `DB_NAME` | `localhost` / `5432` / `dw` | Postgres connection (discrete fields; a `DATABASE_URL` override is also supported) |
+| `JWT_SECRET` | `change-me-in-prod` | HMAC secret — **must match** dw-web |
+| `JWT_EXPIRES_IN` | `7d` | access-token lifetime |
+| `PORT` | `3001` | listen port |
+| `CORS_ORIGIN` | `http://localhost:3000` | allowed browser origin |
