@@ -21,9 +21,9 @@ interface ConcertCardProps {
  * ConcertCard — displays concert details with a role-aware action button.
  *
  * Three states (per spec):
- *   1. User has ACTIVE reservation → Cancel button (solid-destructive)
+ *   1. User has ACTIVE reservation → Cancel button (cancel — red #F96464)
  *   2. availableSeats === 0 AND no reservation → Sold Out (outline, disabled)
- *   3. Otherwise → Reserve button (secondary)
+ *   3. Otherwise → Reserve button (reserve — green #00A58B)
  */
 export function ConcertCard({
   concert,
@@ -54,7 +54,7 @@ export function ConcertCard({
         {/* Action button */}
         {userHasReservation && reservationId ? (
           <Button
-            variant="solid-destructive"
+            variant="cancel"
             onClick={() => onCancel(reservationId)}
             disabled={isPending}
           >
@@ -66,7 +66,7 @@ export function ConcertCard({
           </Button>
         ) : (
           <Button
-            variant="secondary"
+            variant="reserve"
             onClick={() => onReserve(concert.id)}
             disabled={isPending}
           >

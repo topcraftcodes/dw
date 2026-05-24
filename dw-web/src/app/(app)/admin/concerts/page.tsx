@@ -113,13 +113,13 @@ export default function AdminConcertsPage() {
               icon={Award}
               label="Reserve"
               value={stats.reserveCount}
-              className="bg-[--stat-reserve] text-white"
+              className="bg-reserve text-reserve-foreground"
             />
             <StatCard
               icon={XCircle}
               label="Cancel"
               value={stats.cancelCount}
-              className="bg-destructive text-white"
+              className="bg-cancel text-cancel-foreground"
             />
           </>
         ) : null}

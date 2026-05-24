@@ -80,9 +80,6 @@ export function AppShell({ children }: AppShellProps) {
                   onClick={() => setDrawerOpen(false)}
                 />
               ))}
-            </nav>
-
-            <div className="flex flex-col gap-1 px-3 pb-5">
               <SidebarNavItem
                 href="#"
                 icon={RefreshCw}
@@ -92,6 +89,9 @@ export function AppShell({ children }: AppShellProps) {
                   await handleSwitch();
                 }}
               />
+            </nav>
+
+            <div className="flex flex-col gap-1 px-3 pb-5">
               <SidebarNavItem
                 href="#"
                 icon={LogOut}

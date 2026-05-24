@@ -21,6 +21,10 @@ const buttonVariants = cva(
           "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
         "solid-destructive":
           "bg-destructive text-white hover:bg-destructive/90 focus-visible:border-destructive/60 focus-visible:ring-destructive/30",
+        reserve:
+          "bg-reserve text-reserve-foreground hover:bg-reserve/90 focus-visible:border-reserve/60 focus-visible:ring-reserve/30",
+        cancel:
+          "bg-cancel text-cancel-foreground hover:bg-cancel/90 focus-visible:border-cancel/60 focus-visible:ring-cancel/30",
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {

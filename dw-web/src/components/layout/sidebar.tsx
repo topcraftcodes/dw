@@ -47,21 +47,21 @@ export function Sidebar() {
         </span>
       </div>
 
-      {/* Navigation items */}
+      {/* Navigation items — Home, (History for admin), then Switch (top group) */}
       <nav className="flex flex-col gap-1 px-3 flex-1">
         {navItems.map((item) => (
           <SidebarNavItem key={item.href} href={item.href} icon={item.icon} label={item.label} />
         ))}
-      </nav>
-
-      {/* Bottom action items */}
-      <div className="flex flex-col gap-1 px-3 pb-5">
         <SidebarNavItem
           href="#"
           icon={RefreshCw}
           label={switchLabel}
           onClick={() => void handleSwitch()}
         />
+      </nav>
+
+      {/* Bottom action — Logout only (pinned bottom) */}
+      <div className="flex flex-col gap-1 px-3 pb-5">
         <SidebarNavItem
           href="#"
           icon={LogOut}
