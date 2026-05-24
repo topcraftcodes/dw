@@ -28,6 +28,13 @@
  *   defaults — change or remove them before deploying to any shared environment.
  *   Documented in .env.example and README.md under "Default seeded accounts".
  *
+ * Connection:
+ *   The connection URL is resolved via buildDatabaseUrl() from src/config/database.
+ *   When run as a subprocess of `prisma db seed`, prisma.config.ts has already
+ *   derived DATABASE_URL from discrete DB_* vars and injected it into the
+ *   environment, so buildDatabaseUrl() simply returns process.env["DATABASE_URL"].
+ *   An explicit DATABASE_URL override also flows through transparently.
+ *
  * Run with:
  *   npx prisma db seed
  */
@@ -35,12 +42,7 @@
 import "dotenv/config";
 import bcrypt from "bcrypt";
 import { Client } from "pg";
-
-const DATABASE_URL = process.env["DATABASE_URL"];
-if (!DATABASE_URL) {
-  console.error("DATABASE_URL env var is not set");
-  process.exit(1);
-}
+import { buildDatabaseUrl } from "../src/config/database";
 
 // ---------------------------------------------------------------------------
 // Reference data
@@ -93,7 +95,10 @@ const ROLE_PERMISSIONS: Record<string, string[]> = {
 // ---------------------------------------------------------------------------
 
 async function main() {
-  const client = new Client({ connectionString: DATABASE_URL });
+  // buildDatabaseUrl() returns process.env["DATABASE_URL"] if already set
+  // (injected by prisma.config.ts), or derives it from DB_* vars.
+  const connectionString = buildDatabaseUrl();
+  const client = new Client({ connectionString });
   await client.connect();
 
   try {

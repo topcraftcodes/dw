@@ -29,7 +29,15 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgresql://dw:dw_password@postgres:5432/dw?schema=public
+      # Discrete DB vars — primary path. buildDatabaseUrl() in src/config/database.ts
+      # derives DATABASE_URL from these at startup (used by prisma.config.ts for
+      # the CLI and by PrismaService for the pg.Pool).
+      # To override, replace these with DATABASE_URL: <full-url> (e.g. Neon URL).
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: dw
+      DB_PASSWORD: dw_password
+      DB_NAME: dw
       JWT_SECRET: change-me-in-prod
       JWT_EXPIRES_IN: 7d
       PORT: 3001
