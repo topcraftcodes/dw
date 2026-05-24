@@ -8,8 +8,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import { api, type ApiError } from "@/lib/api";
-import { decodeJwt } from "@/lib/decode-jwt";
 import { useAuth } from "@/context/auth-context";
 import { Button } from "@/components/ui/button";
 import {
@@ -55,9 +53,16 @@ export interface LoginFormProps {
   /** Button label — "Login as User" or "Login as Administrator". */
   ctaLabel: string;
   /**
-   * Happy-path redirect target. Used as fallback only.
-   * Actual redirect uses the role decoded from the JWT returned by the API,
-   * so a USER logging in at /admin/login is still sent to /concerts.
+   * Which portal this form belongs to. Sent to the BFF, which rejects the
+   * login (no cookie set) if the account's real role does not match — strict
+   * portal separation: the User portal accepts only USER accounts, the Admin
+   * portal only ADMIN accounts.
+   */
+  portalRole: "USER" | "ADMIN";
+  /**
+   * Happy-path redirect target. Used as fallback only; the actual redirect
+   * uses the role returned by the BFF (which is guaranteed to equal portalRole
+   * on success).
    */
   successRedirect: string;
   /**
@@ -74,9 +79,9 @@ export interface LoginFormProps {
 // Component
 // ---------------------------------------------------------------------------
 
-export function LoginForm({ ctaLabel, successRedirect, signupHref }: LoginFormProps) {
+export function LoginForm({ ctaLabel, portalRole, successRedirect, signupHref }: LoginFormProps) {
   const router = useRouter();
-  const { login } = useAuth();
+  const { refresh } = useAuth();
 
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
@@ -88,33 +93,47 @@ export function LoginForm({ ctaLabel, successRedirect, signupHref }: LoginFormPr
 
   async function onSubmit(values: LoginFormValues) {
     try {
-      const { data } = await api.post<{ accessToken: string }>("/auth/login", {
-        email: values.email,
-        password: values.password,
+      // POST to the BFF — the token stays in an HttpOnly cookie; we only
+      // receive the safe { user } payload (never the raw token).
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: values.email,
+          password: values.password,
+          portal: portalRole,
+        }),
       });
 
-      // Store the token and update auth context state.
-      login(data.accessToken);
+      if (!res.ok) {
+        const errData = (await res.json().catch(() => ({}))) as {
+          message?: string;
+        };
+        toast.error(errData.message ?? "Login failed. Please try again.");
+        return;
+      }
 
-      // ---------------------------------------------------------------------------
-      // Lenient redirect-by-role:
-      // Decode the real role from the returned JWT and route accordingly.
-      // The successRedirect prop is the happy-path default; the token's role
-      // is authoritative. This means a USER who hits /admin/login is silently
-      // sent to /concerts rather than being blocked.
-      // ---------------------------------------------------------------------------
-      const payload = decodeJwt(data.accessToken);
+      const { user } = (await res.json()) as {
+        user: { email: string; role: "USER" | "ADMIN" };
+      };
+
+      // Refresh client auth context from /api/auth/me (cookie is now set).
+      await refresh();
+
+      // Strict portal separation: the BFF only returns success when the
+      // account's role matches this portal, so the role below always equals
+      // portalRole. Redirect to that role's home.
       const destination =
-        payload?.role === "ADMIN"
+        user.role === "ADMIN"
           ? "/admin/concerts"
-          : payload?.role === "USER"
+          : user.role === "USER"
             ? "/concerts"
-            : successRedirect; // fallback if role is unexpected
+            : successRedirect;
 
       router.replace(destination);
-    } catch (err) {
-      const apiErr = err as ApiError;
-      toast.error(apiErr.message ?? "Login failed. Please try again.");
+    } catch {
+      toast.error("Login failed. Please try again.");
     }
   }
 

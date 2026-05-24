@@ -56,8 +56,17 @@ services:
     depends_on:
       - dw-api
     environment:
-      NEXT_PUBLIC_API_URL: http://localhost:3001
       NODE_ENV: production
+      # Server-side BFF → dw-api. Inside the compose network the API is reached
+      # by its service name, NOT localhost (localhost = the dw-web container).
+      API_BASE_URL: http://dw-api:3001
+      # Must match dw-api's JWT_SECRET — the BFF (proxy.ts + /api/auth/me)
+      # verifies the session cookie's JWT signature with it.
+      JWT_SECRET: change-me-in-prod
+      # Served over plain HTTP on localhost, so the session cookie must NOT be
+      # Secure (browsers drop Secure cookies on non-HTTPS). Set "true" only
+      # behind HTTPS in a real deployment.
+      COOKIE_SECURE: "false"
     ports:
       - "3000:3000"
     networks:

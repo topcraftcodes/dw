@@ -1,7 +1,13 @@
+"use client";
+
 import Link from "next/link";
 import { AccessLevelCard } from "@/components/access-level-card";
 import { BrandMark } from "@/components/brand-mark";
 
+/**
+ * Authenticated users are redirected to their role home by proxy.ts before
+ * this page renders — no client-side redirect hook needed here.
+ */
 const DESCRIPTION =
   "Lorem ipsum dolor sit amet consectetur. Elit purus nam gravida porttitor nibh urna sit ornare a. Proin dolor morbi id ornare aenean non";
 

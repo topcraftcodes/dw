@@ -6,6 +6,7 @@ export default function AdminLoginPage() {
     <AuthLayout>
       <LoginForm
         ctaLabel="Login as Administrator"
+        portalRole="ADMIN"
         successRedirect="/admin/concerts"
         signupHref="/admin/register"
       />

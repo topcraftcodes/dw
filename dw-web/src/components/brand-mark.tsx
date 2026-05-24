@@ -1,10 +1,35 @@
 import { cn } from "@/lib/utils";
 
-export function BrandMark({ className }: { className?: string }) {
+interface BrandMarkProps {
+  className?: string;
+  /** "sm" (default) = navbar/home size; "lg" = auth panel size. */
+  size?: "sm" | "lg";
+}
+
+export function BrandMark({ className, size = "sm" }: BrandMarkProps) {
   return (
-    <div className={cn("flex items-center gap-2 text-brand-secondary", className)}>
-      <span aria-hidden className="inline-block size-3 rounded-full bg-current" />
-      <span className="text-sm font-bold tracking-[0.15em]">BRAND</span>
+    <div
+      className={cn(
+        "flex items-center text-brand-secondary",
+        size === "sm" ? "gap-2" : "gap-3",
+        className,
+      )}
+    >
+      <span
+        aria-hidden
+        className={cn(
+          "inline-block flex-shrink-0 rounded-full bg-current",
+          size === "sm" ? "size-3" : "size-8",
+        )}
+      />
+      <span
+        className={cn(
+          "font-bold tracking-[0.15em]",
+          size === "sm" ? "text-sm" : "text-3xl",
+        )}
+      >
+        BRAND
+      </span>
     </div>
   );
 }

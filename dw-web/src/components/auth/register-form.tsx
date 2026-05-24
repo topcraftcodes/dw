@@ -8,7 +8,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import { api, type ApiError } from "@/lib/api";
 import { AuthLayout } from "@/components/auth/auth-layout";
 import { Button } from "@/components/ui/button";
 import {
@@ -64,21 +63,21 @@ type RegisterFormValues = z.infer<typeof registerSchema>;
 
 export interface RegisterFormProps {
   /**
-   * API endpoint to POST to.
-   * User signup → "/auth/register"
-   * Admin signup → "/auth/register/admin"
+   * BFF endpoint to POST to.
+   * User signup   → "/api/auth/register"
+   * Admin signup  → "/api/auth/register/admin"
    */
   endpoint: string;
   /**
    * Where to redirect on successful registration.
-   * User signup → "/login"
-   * Admin signup → "/admin/login"
+   * User signup   → "/login"
+   * Admin signup  → "/admin/login"
    */
   successRedirect: string;
   /**
    * href for the "Already have an account? Login" footer link.
-   * User signup → "/login"
-   * Admin signup → "/admin/login"
+   * User signup   → "/login"
+   * Admin signup  → "/admin/login"
    */
   loginHref: string;
   /**
@@ -120,13 +119,25 @@ export function RegisterForm({
     void confirmPassword;
 
     try {
-      await api.post(endpoint, apiPayload);
+      const res = await fetch(endpoint, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(apiPayload),
+      });
+
+      if (!res.ok) {
+        const errData = (await res.json().catch(() => ({}))) as {
+          message?: string;
+        };
+        toast.error(errData.message ?? "Registration failed. Please try again.");
+        return;
+      }
 
       toast.success("Account created. Please log in.");
       router.replace(successRedirect);
-    } catch (err) {
-      const apiErr = err as ApiError;
-      toast.error(apiErr.message ?? "Registration failed. Please try again.");
+    } catch {
+      toast.error("Registration failed. Please try again.");
     }
   }
 

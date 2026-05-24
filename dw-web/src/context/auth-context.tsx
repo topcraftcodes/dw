@@ -1,97 +1,133 @@
 "use client";
 
-import React, { createContext, useCallback, useContext, useMemo, useState } from "react";
-import { getStoredToken, setStoredToken } from "@/lib/api";
-import { decodeJwt, type JwtPayload } from "@/lib/decode-jwt";
+/**
+ * auth-context.tsx  (BFF / HttpOnly-cookie version)
+ *
+ * Auth state is no longer sourced from localStorage. The JWT is stored in an
+ * HttpOnly cookie set server-side by the BFF route handlers — JavaScript can
+ * never read it, so XSS cannot steal it.
+ *
+ * The client hydrates by calling GET /api/auth/me on mount. That route handler
+ * reads the cookie, verifies the JWT, and returns only { sub, email, role }.
+ *
+ * LoginForm posts to POST /api/auth/login (BFF), which sets the cookie and
+ * returns { user }. The form then calls refresh() to update this context.
+ *
+ * logout() posts to POST /api/auth/logout (BFF) which expires the cookie.
+ */
 
-/** The user object exposed by the auth context — decoded directly from the JWT. */
-export type AuthUser = Pick<JwtPayload, "sub" | "email" | "role">;
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+
+export interface AuthUser {
+  sub: string;
+  email: string;
+  role: "USER" | "ADMIN";
+}
 
 interface AuthContextValue {
-  /** Decoded user object from the stored JWT, or null if not authenticated. */
+  /** Decoded user from the server session, or null if unauthenticated. */
   user: AuthUser | null;
-  /** Raw JWT string from localStorage, or null. */
-  token: string | null;
+  /** True while the initial /api/auth/me fetch is in flight. */
+  loading: boolean;
   /**
-   * Store a token (called after a successful API login/register response).
-   * Decodes the token, updates user state, and persists to localStorage.
+   * Re-fetch /api/auth/me and update user state.
+   * Call this after a successful BFF login response.
    */
-  login: (rawToken: string) => void;
+  refresh: () => Promise<void>;
   /**
-   * Clear the stored token and user state. Does NOT call the API — the JWT
-   * is stateless; logout is purely a client-side token removal.
+   * Clear the server session (POST /api/auth/logout) and navigate to /.
    */
-  logout: () => void;
+  logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-// ---------------------------------------------------------------------------
-// Lazy initializers — read from localStorage synchronously at first render.
-// Using lazy init (function form of useState) avoids calling setState inside
-// a useEffect, which triggers extra renders and trips the
-// react-hooks/set-state-in-effect eslint rule.
-// ---------------------------------------------------------------------------
-
-function initToken(): string | null {
-  const stored = getStoredToken();
-  if (!stored) return null;
-  const payload = decodeJwt(stored);
-  if (!payload) {
-    // Token in storage is malformed — discard it eagerly.
-    setStoredToken(null);
+/**
+ * Fetch the current session from the BFF.
+ * Returns null on 401 or network error — never throws.
+ */
+async function fetchMe(): Promise<AuthUser | null> {
+  try {
+    const res = await fetch("/api/auth/me", { credentials: "same-origin" });
+    if (!res.ok) return null;
+    const { user } = (await res.json()) as { user: AuthUser };
+    return user ?? null;
+  } catch {
     return null;
   }
-  return stored;
-}
-
-function initUser(): AuthUser | null {
-  const stored = getStoredToken();
-  if (!stored) return null;
-  const payload = decodeJwt(stored);
-  if (!payload) return null;
-  return { sub: payload.sub, email: payload.email, role: payload.role };
 }
 
 /**
- * AuthProvider wraps the application and provides auth state to all children.
- * Initialises from localStorage via lazy useState initialisers so there is no
- * extra render and no eslint set-state-in-effect violation.
+ * AuthProvider — wraps the application and makes auth state available via
+ * useAuth(). Initialises by calling GET /api/auth/me on mount.
+ *
+ * WHY loading starts as `true` via lazy initializer rather than being set
+ * inside the effect body:
+ *   Setting setState synchronously inside a useEffect body triggers cascading
+ *   renders and trips the react-hooks/set-state-in-effect eslint rule. Using
+ *   lazy useState init (function form) sets the initial value once at mount
+ *   without an extra render cycle.
  */
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  // Lazy initializers run once on mount (client-side only; SSR returns null).
-  const [token, setToken] = useState<string | null>(initToken);
-  const [user, setUser] = useState<AuthUser | null>(initUser);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  // Lazy init: loading starts true so the UI doesn't flash unauthenticated
+  // state before the /api/auth/me response arrives.
+  const [loading, setLoading] = useState<boolean>(() => true);
 
-  const login = useCallback((newToken: string) => {
-    const payload = decodeJwt(newToken);
-    if (!payload) {
-      // Should never happen — the API returned a malformed token. Bail cleanly.
-      console.error("[auth-context] login() received a malformed JWT; ignoring.");
-      return;
-    }
-    setStoredToken(newToken);
-    setToken(newToken);
-    setUser({ sub: payload.sub, email: payload.email, role: payload.role });
+  // On mount, hydrate user state from the server session.
+  useEffect(() => {
+    let cancelled = false;
+    fetchMe().then((me) => {
+      if (!cancelled) {
+        setUser(me);
+        setLoading(false);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  const logout = useCallback(() => {
-    setStoredToken(null);
-    setToken(null);
+  const refresh = useCallback(async () => {
+    const me = await fetchMe();
+    setUser(me);
+  }, []);
+
+  const logout = useCallback(async () => {
+    try {
+      await fetch("/api/auth/logout", {
+        method: "POST",
+        credentials: "same-origin",
+      });
+    } catch {
+      // Swallow network errors — we still clear client state and navigate.
+    }
     setUser(null);
+
+    // Full navigation to clear React tree + ensure proxy re-evaluates.
+    if (typeof window !== "undefined") {
+      window.location.assign("/");
+    }
   }, []);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ user, token, login, logout }),
-    [user, token, login, logout],
+    () => ({ user, loading, refresh, logout }),
+    [user, loading, refresh, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 /**
- * useAuth — consume the auth context.
- * Throws if used outside of <AuthProvider> to catch wiring mistakes early.
+ * useAuth — consume auth context.
+ * Throws if used outside <AuthProvider> to catch wiring errors early.
  */
 export function useAuth(): AuthContextValue {
   const ctx = useContext(AuthContext);

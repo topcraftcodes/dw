@@ -1,18 +1,21 @@
 // PLACEHOLDER — replaced by Story 07
 "use client";
 
-import { useAuthGuard } from "@/hooks/use-auth-guard";
 import { useAuth } from "@/context/auth-context";
 import { Button } from "@/components/ui/button";
 
+/**
+ * /concerts — USER role home.
+ *
+ * Route protection is enforced by proxy.ts (server-side): unauthenticated
+ * users are redirected to /login before this component renders. proxy.ts is
+ * the security boundary — there is no client-side guard.
+ */
 export default function ConcertsPage() {
-  // Guard: must be authenticated. If no token, redirects to /login.
-  // If user has ADMIN role (e.g. an admin who navigated here directly),
-  // the lenient policy routes them to /admin/concerts.
-  const user = useAuthGuard({ requiredRole: "USER" });
-  const { logout } = useAuth();
+  const { user, logout } = useAuth();
 
-  // Render nothing while the guard is evaluating / redirecting.
+  // While the /api/auth/me fetch is still in flight, user may briefly be null.
+  // proxy.ts prevents unauthenticated access, so this is just a loading flash.
   if (!user) return null;
 
   return (
@@ -22,7 +25,7 @@ export default function ConcertsPage() {
         Logged in as <span className="font-medium text-foreground">{user.email}</span>
         {" "}— Role: <span className="font-medium text-foreground">{user.role}</span>
       </p>
-      <Button variant="outline" onClick={logout}>
+      <Button variant="outline" onClick={() => void logout()}>
         Logout
       </Button>
     </div>

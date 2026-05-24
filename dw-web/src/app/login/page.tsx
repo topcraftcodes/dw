@@ -6,6 +6,7 @@ export default function LoginPage() {
     <AuthLayout>
       <LoginForm
         ctaLabel="Login as User"
+        portalRole="USER"
         successRedirect="/concerts"
         signupHref="/register"
       />

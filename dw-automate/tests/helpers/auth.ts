@@ -1,6 +1,15 @@
-import { type Page, expect } from "@playwright/test";
+import { type BrowserContext, type Page, expect } from "@playwright/test";
 
-/** localStorage key the app uses to store the JWT. */
+/**
+ * The session cookie name used by the BFF.
+ * Must match SESSION_COOKIE in dw-web/src/lib/session.server.ts.
+ */
+export const SESSION_COOKIE_NAME = "dw_session";
+
+/**
+ * Legacy localStorage key — kept for the absence-assertion helper.
+ * The app no longer stores the token here; tests assert it IS null.
+ */
 export const TOKEN_KEY = "dw_token";
 
 /** Seeded credentials (from dw-api prisma/seed). */
@@ -34,18 +43,47 @@ export async function fillLoginForm(
 
 /**
  * Read the dw_token from localStorage of the current page context.
- * Returns null if not set.
+ * With the BFF migration this should always return null — kept for
+ * absence-assertion tests.
  */
 export async function getStoredToken(page: Page): Promise<string | null> {
   return page.evaluate((key) => window.localStorage.getItem(key), TOKEN_KEY);
 }
 
 /**
- * Clear dw_token from localStorage without triggering the app's logout handler.
- * Useful for simulating an unauthenticated state.
+ * Assert that the JWT is NOT present in localStorage AND not readable via
+ * document.cookie (HttpOnly cookies are invisible to JS).
  */
-export async function clearStoredToken(page: Page): Promise<void> {
-  await page.evaluate((key) => window.localStorage.removeItem(key), TOKEN_KEY);
+export async function assertTokenNotInJs(page: Page): Promise<void> {
+  const lsToken = await page.evaluate((key) => window.localStorage.getItem(key), TOKEN_KEY);
+  expect(lsToken, "JWT must not be in localStorage").toBeNull();
+
+  const jsCookies = await page.evaluate(() => document.cookie);
+  expect(
+    jsCookies.includes(SESSION_COOKIE_NAME),
+    "HttpOnly session cookie must not be readable via document.cookie",
+  ).toBe(false);
+}
+
+/**
+ * Get the dw_session cookie via Playwright's context.cookies() API.
+ * This reads the cookie at the network/CDP level — works even for HttpOnly.
+ * Returns undefined if the cookie is not set.
+ */
+export async function getSessionCookie(
+  context: BrowserContext,
+  baseURL = "http://localhost:3000",
+): Promise<{ name: string; value: string; httpOnly: boolean; sameSite: string } | undefined> {
+  const cookies = await context.cookies(baseURL);
+  return cookies.find((c) => c.name === SESSION_COOKIE_NAME);
+}
+
+/**
+ * Clear the session cookie via Playwright context (simulates logout / cookie expiry).
+ * Used to simulate an unauthenticated state without triggering the logout handler.
+ */
+export async function clearSessionCookie(context: BrowserContext): Promise<void> {
+  await context.clearCookies();
 }
 
 /**

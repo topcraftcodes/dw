@@ -15,7 +15,8 @@ import { BrandMark } from "@/components/brand-mark";
  * - ADMIN role: shows an "Admin" link to /admin/concerts.
  * - USER role: no Admin link.
  * - Logged-in email always shown when user is authenticated.
- * - Logout button clears auth state (client-only, no API call needed for JWT).
+ * - Logout button calls POST /api/auth/logout (BFF) to expire the HttpOnly
+ *   session cookie, then navigates to /.
  */
 export function Navbar() {
   const { user, logout } = useAuth();
@@ -60,7 +61,7 @@ export function Navbar() {
           <Button
             variant="outline"
             size="sm"
-            onClick={logout}
+            onClick={() => void logout()}
           >
             Logout
           </Button>

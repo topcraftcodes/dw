@@ -13,12 +13,12 @@ export function AuthBrandPanel() {
   return (
     <aside className="flex flex-1 flex-col justify-between bg-secondary px-10 py-10 lg:px-16 lg:py-14">
       <header>
-        {/* White BrandMark on teal background — override default teal colour. */}
-        <BrandMark className="text-secondary-foreground" />
+        {/* White BrandMark on teal background — large variant for auth panel. */}
+        <BrandMark size="lg" className="text-secondary-foreground" />
       </header>
 
-      <footer className="space-y-4">
-        <blockquote className="text-2xl font-bold leading-snug text-secondary-foreground lg:text-3xl">
+      <footer className="space-y-3">
+        <blockquote className="text-4xl font-bold leading-tight text-secondary-foreground">
           &ldquo;Powering the tools that power the team.&rdquo;
         </blockquote>
         <p className="text-sm leading-relaxed text-secondary-foreground/70">

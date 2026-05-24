@@ -1,12 +1,18 @@
 /**
- * DW Concert App — Auth e2e suite
+ * DW Concert App — Auth e2e suite (BFF / HttpOnly-cookie model)
  *
  * Covers: landing page, /login, /admin/login, /register,
  *         happy paths, wrong-portal lenient redirect, wrong credentials,
  *         client-side validation, protected-route guard, password toggle,
- *         logout.
+ *         logout, cookie security assertions.
  *
- * Each test runs in its own browser context so localStorage never leaks.
+ * Key assertions after the BFF migration:
+ *   - The JWT is stored in an HttpOnly cookie named `dw_session`.
+ *   - document.cookie CANNOT read it (HttpOnly flag).
+ *   - localStorage NEVER holds the token.
+ *   - Cookie presence/attributes are verified via context.cookies() (CDP level).
+ *   - Protected routes redirect to /login when no session cookie is present.
+ *
  * Workers = 1 (serial) to avoid parallel DB conflicts on registration tests.
  */
 
@@ -17,11 +23,14 @@ import { RegisterPage } from "./pages/RegisterPage";
 import { NavbarPage } from "./pages/NavbarPage";
 import {
   SEEDS,
+  SESSION_COOKIE_NAME,
+  TOKEN_KEY,
   uniqueEmail,
   getStoredToken,
-  clearStoredToken,
+  getSessionCookie,
+  clearSessionCookie,
+  assertTokenNotInJs,
   expectToast,
-  TOKEN_KEY,
 } from "./helpers/auth";
 
 // ---------------------------------------------------------------------------
@@ -39,7 +48,6 @@ test.describe("Landing page", () => {
     });
 
     await test.step("User card links to /login", async () => {
-      // The User card is inside an <a href="/login"> wrapper
       const userLink = page.locator('a[href="/login"]');
       await expect(userLink).toBeVisible();
       await expect(userLink.getByRole("heading", { name: "User" })).toBeVisible();
@@ -93,18 +101,18 @@ test.describe("/admin/login UI", () => {
 
     await expect(loginPage.heading).toBeVisible();
     await expect(page.getByRole("button", { name: "Login as Administrator" })).toBeVisible();
-    // Signup link IS present on the admin portal (open-admin-signup feature)
     await expect(loginPage.createAccountLink).toBeVisible();
     await expect(loginPage.createAccountLink).toHaveAttribute("href", "/admin/register");
   });
 });
 
 // ---------------------------------------------------------------------------
-// TC-04: User login happy path
+// TC-04: User login happy path — cookie security assertions
 // ---------------------------------------------------------------------------
 test.describe("User login happy path", () => {
-  test("TC-04 demo user logs in at /login → /concerts, navbar shows email, no Admin link", async ({
+  test("TC-04 demo user logs in at /login → /concerts, navbar shows email, no Admin link, cookie is HttpOnly", async ({
     page,
+    context,
   }) => {
     const loginPage = new LoginPage(page);
     const navbar = new NavbarPage(page);
@@ -131,19 +139,35 @@ test.describe("User login happy path", () => {
       await expect(navbar.adminLink).not.toBeAttached();
     });
 
-    await test.step("dw_token set in localStorage", async () => {
+    await test.step("JWT is NOT in localStorage", async () => {
       const token = await getStoredToken(page);
-      expect(token).toBeTruthy();
+      expect(token, "token must not be in localStorage").toBeNull();
+    });
+
+    await test.step("JWT is NOT in document.cookie (HttpOnly)", async () => {
+      const jsCookies = await page.evaluate(() => document.cookie);
+      expect(
+        jsCookies.includes(SESSION_COOKIE_NAME),
+        "HttpOnly cookie must not be readable by JS",
+      ).toBe(false);
+    });
+
+    await test.step("dw_session cookie is set and is HttpOnly", async () => {
+      const cookie = await getSessionCookie(context);
+      expect(cookie, "dw_session cookie must be present").toBeDefined();
+      expect(cookie?.httpOnly, "dw_session must be HttpOnly").toBe(true);
+      expect(cookie?.value, "cookie value must be non-empty").toBeTruthy();
     });
   });
 });
 
 // ---------------------------------------------------------------------------
-// TC-05: Admin login happy path
+// TC-05: Admin login happy path — cookie security assertions
 // ---------------------------------------------------------------------------
 test.describe("Admin login happy path", () => {
-  test("TC-05 admin logs in at /admin/login → /admin/concerts, navbar shows Admin link + email", async ({
+  test("TC-05 admin logs in at /admin/login → /admin/concerts, navbar shows Admin link + email, cookie is HttpOnly", async ({
     page,
+    context,
   }) => {
     const loginPage = new LoginPage(page);
     const navbar = new NavbarPage(page);
@@ -169,15 +193,27 @@ test.describe("Admin login happy path", () => {
     await test.step("navbar shows admin email", async () => {
       await expect(navbar.emailLocator(SEEDS.admin.email)).toBeVisible();
     });
+
+    await test.step("JWT not in localStorage or document.cookie", async () => {
+      await assertTokenNotInJs(page);
+    });
+
+    await test.step("dw_session cookie is HttpOnly", async () => {
+      const cookie = await getSessionCookie(context);
+      expect(cookie).toBeDefined();
+      expect(cookie?.httpOnly).toBe(true);
+    });
   });
 });
 
 // ---------------------------------------------------------------------------
-// TC-06: Lenient wrong-portal — USER at /admin/login → /concerts (not blocked)
+// TC-06: Strict portal separation — wrong-portal logins are REJECTED.
+// (USER creds on the Admin portal, and ADMIN creds on the User portal.)
 // ---------------------------------------------------------------------------
-test.describe("Lenient wrong-portal redirect", () => {
-  test("TC-06 USER credentials at /admin/login → redirected to /concerts, not blocked", async ({
+test.describe("Strict portal separation", () => {
+  test("TC-06a USER credentials at /admin/login → rejected, stays on /admin/login, no session cookie", async ({
     page,
+    context,
   }) => {
     const loginPage = new LoginPage(page);
 
@@ -188,17 +224,39 @@ test.describe("Lenient wrong-portal redirect", () => {
       "Login as Administrator",
     );
 
-    // The JWT role is USER, so the lenient redirect sends them to /concerts
-    await expect(page).toHaveURL("/concerts", { timeout: 10_000 });
+    // Generic message — must not reveal the account exists or its role.
+    await expectToast(page, "Invalid credentials");
+    await expect(page).toHaveURL("/admin/login");
+    expect(await getSessionCookie(context)).toBeUndefined();
+  });
+
+  test("TC-06b ADMIN credentials at /login → rejected, stays on /login, no session cookie", async ({
+    page,
+    context,
+  }) => {
+    const loginPage = new LoginPage(page);
+
+    await loginPage.goto("user");
+    await loginPage.fillAndSubmit(
+      SEEDS.admin.email,
+      SEEDS.admin.password,
+      "Login as User",
+    );
+
+    // Generic message — must not reveal the account exists or its role.
+    await expectToast(page, "Invalid credentials");
+    await expect(page).toHaveURL("/login");
+    expect(await getSessionCookie(context)).toBeUndefined();
   });
 });
 
 // ---------------------------------------------------------------------------
-// TC-07: Wrong password — error toast, stays on /login, no token stored
+// TC-07: Wrong password — error toast, stays on /login, no cookie set
 // ---------------------------------------------------------------------------
 test.describe("Wrong password", () => {
-  test("TC-07 bad password shows Invalid credentials toast, stays on /login, no token", async ({
+  test("TC-07 bad password shows Invalid credentials toast, stays on /login, no cookie", async ({
     page,
+    context,
   }) => {
     const loginPage = new LoginPage(page);
     await loginPage.goto("user");
@@ -206,7 +264,7 @@ test.describe("Wrong password", () => {
     await test.step("submit with wrong password", async () => {
       await loginPage.fillAndSubmit(
         SEEDS.user.email,
-        "wrongpassword", // valid length but wrong credential
+        "wrongpassword",
         "Login as User",
       );
     });
@@ -219,9 +277,14 @@ test.describe("Wrong password", () => {
       await expect(page).toHaveURL("/login");
     });
 
-    await test.step("no token stored in localStorage", async () => {
+    await test.step("no token in localStorage", async () => {
       const token = await getStoredToken(page);
       expect(token).toBeNull();
+    });
+
+    await test.step("no session cookie set after failed login", async () => {
+      const cookie = await getSessionCookie(context);
+      expect(cookie, "dw_session must not be set after failed login").toBeUndefined();
     });
   });
 });
@@ -277,7 +340,7 @@ test.describe("Client-side validation", () => {
     await loginPage.goto("user");
 
     await loginPage.emailInput.fill("not-an-email");
-    await loginPage.emailInput.blur(); // onTouched mode triggers on blur
+    await loginPage.emailInput.blur();
     await expect(page.getByText("Enter a valid email address")).toBeVisible();
   });
 
@@ -285,7 +348,6 @@ test.describe("Client-side validation", () => {
     const loginPage = new LoginPage(page);
     await loginPage.goto("user");
 
-    // Touch and blur without filling to trigger required error
     await loginPage.emailInput.focus();
     await loginPage.emailInput.blur();
     await expect(page.getByText("Email is required")).toBeVisible();
@@ -293,8 +355,6 @@ test.describe("Client-side validation", () => {
 
   test("TC-09c empty password shows Password is required on /login", async ({ page }) => {
     await page.goto("/login");
-    // Use placeholder to target the password input specifically (avoids ambiguity with
-    // the eye-toggle button whose aria-label also contains "password")
     const passwordInput = page.getByPlaceholder("Enter your Password");
     await passwordInput.focus();
     await passwordInput.blur();
@@ -311,7 +371,6 @@ test.describe("Client-side validation", () => {
     await registerPage.emailInput.fill("mismatch@test.local");
     await registerPage.passwordInput.fill("password123");
     await registerPage.confirmPasswordInput.fill("differentpassword");
-    // Submit to trigger the refine() check
     await registerPage.submitButton.click();
 
     await expect(page.getByText("Passwords do not match")).toBeVisible();
@@ -321,10 +380,7 @@ test.describe("Client-side validation", () => {
     const registerPage = new RegisterPage(page);
     await registerPage.goto();
 
-    // Click submit on completely empty form
     await registerPage.submitButton.click();
-
-    // Expect at minimum the email required error (all fields are required)
     await expect(page.getByText("Email is required")).toBeVisible();
   });
 
@@ -332,7 +388,7 @@ test.describe("Client-side validation", () => {
     const registerPage = new RegisterPage(page);
     await registerPage.goto();
 
-    await registerPage.fullNameInput.fill("A"); // min 2 chars
+    await registerPage.fullNameInput.fill("A");
     await registerPage.fullNameInput.blur();
     await expect(page.getByText("Full name must be at least 2 characters")).toBeVisible();
   });
@@ -341,7 +397,7 @@ test.describe("Client-side validation", () => {
     const registerPage = new RegisterPage(page);
     await registerPage.goto();
 
-    await registerPage.passwordInput.fill("abc"); // min 6 chars
+    await registerPage.passwordInput.fill("abc");
     await registerPage.passwordInput.blur();
     await expect(page.getByText("Password must be at least 6 characters")).toBeVisible();
   });
@@ -349,33 +405,35 @@ test.describe("Client-side validation", () => {
 
 // ---------------------------------------------------------------------------
 // TC-10: Protected-route guard redirects unauthenticated users to /login
+//         (enforced by proxy.ts, not client-side hook)
 // ---------------------------------------------------------------------------
-test.describe("Protected-route guard", () => {
-  test("TC-10a /concerts redirects to /login when no token", async ({ page }) => {
-    // Fresh context = no localStorage token
+test.describe("Protected-route guard (server-side proxy)", () => {
+  test("TC-10a /concerts redirects to /login when no session cookie", async ({ page }) => {
+    // Fresh context = no cookies
     await page.goto("/concerts");
     await expect(page).toHaveURL("/login", { timeout: 8_000 });
   });
 
-  test("TC-10b /admin/concerts redirects to /login when no token", async ({ page }) => {
+  test("TC-10b /admin/concerts redirects to /login when no session cookie", async ({ page }) => {
     await page.goto("/admin/concerts");
     await expect(page).toHaveURL("/login", { timeout: 8_000 });
   });
 
-  test("TC-10c clearing token mid-session and re-navigating triggers guard", async ({
+  test("TC-10c clearing session cookie mid-session triggers redirect to /login", async ({
     page,
+    context,
   }) => {
-    // Log in first
+    // Log in first to get a session cookie
     await page.goto("/login");
     await page.getByLabel("Email").fill(SEEDS.user.email);
     await page.getByPlaceholder("Enter your Password").fill(SEEDS.user.password);
     await page.getByRole("button", { name: "Login as User" }).click();
     await expect(page).toHaveURL("/concerts", { timeout: 10_000 });
 
-    // Simulate token loss (e.g. expired/cleared)
-    await clearStoredToken(page);
+    // Clear the session cookie (simulates expiry / server-side revocation)
+    await clearSessionCookie(context);
 
-    // Navigate to protected page — guard should kick in
+    // Navigate to protected page — proxy.ts should redirect
     await page.goto("/concerts");
     await expect(page).toHaveURL("/login", { timeout: 8_000 });
   });
@@ -390,7 +448,6 @@ test.describe("Password show/hide toggle", () => {
   }) => {
     await page.goto("/login");
 
-    // Use placeholder to uniquely target the password input (not the eye-toggle button)
     const passwordField = page.getByPlaceholder("Enter your Password");
     const showToggle = page.getByRole("button", { name: "Show password" });
     const hideToggle = page.getByRole("button", { name: "Hide password" });
@@ -415,11 +472,12 @@ test.describe("Password show/hide toggle", () => {
 });
 
 // ---------------------------------------------------------------------------
-// TC-12: Logout
+// TC-12: Logout — cookie cleared, redirected to /, token not in JS
 // ---------------------------------------------------------------------------
 test.describe("Logout", () => {
-  test("TC-12 logout clears dw_token from localStorage and redirects to /login", async ({
+  test("TC-12 logout expires dw_session cookie and redirects to landing /", async ({
     page,
+    context,
   }) => {
     const navbar = new NavbarPage(page);
 
@@ -431,20 +489,31 @@ test.describe("Logout", () => {
       await expect(page).toHaveURL("/concerts", { timeout: 10_000 });
     });
 
-    await test.step("token is present before logout", async () => {
-      const token = await getStoredToken(page);
-      expect(token).toBeTruthy();
+    await test.step("session cookie is present before logout", async () => {
+      const cookie = await getSessionCookie(context);
+      expect(cookie, "dw_session must be set after login").toBeDefined();
+      expect(cookie?.httpOnly).toBe(true);
+    });
+
+    await test.step("dw_token is NOT in localStorage (BFF model)", async () => {
+      const token = await page.evaluate((key) => window.localStorage.getItem(key), TOKEN_KEY);
+      expect(token, "token must not be in localStorage").toBeNull();
     });
 
     await test.step("click Logout", async () => {
       await navbar.logoutButton.click();
     });
 
-    await test.step("redirected to /login after logout", async () => {
-      await expect(page).toHaveURL("/login", { timeout: 8_000 });
+    await test.step("redirected to landing / after logout", async () => {
+      await expect(page).toHaveURL("/", { timeout: 8_000 });
     });
 
-    await test.step("dw_token is removed from localStorage", async () => {
+    await test.step("dw_session cookie is gone after logout", async () => {
+      const cookie = await getSessionCookie(context);
+      expect(cookie, "dw_session must be cleared after logout").toBeUndefined();
+    });
+
+    await test.step("dw_token still not in localStorage (sanity)", async () => {
       const token = await page.evaluate((key) => window.localStorage.getItem(key), TOKEN_KEY);
       expect(token).toBeNull();
     });
@@ -463,7 +532,6 @@ test.describe("/admin/register UI", () => {
 
     await test.step("heading contains 'Sign Up'", async () => {
       await expect(registerPage.heading).toBeVisible();
-      // Admin page uses heading "Admin Sign Up"
       await expect(registerPage.heading).toContainText("Sign Up");
     });
 
@@ -542,7 +610,7 @@ test.describe("Admin signup happy path", () => {
 });
 
 // ---------------------------------------------------------------------------
-// TC-15: Auth brand panel fills viewport height at desktop (flex-1 regression guard)
+// TC-15: Auth brand panel fills viewport height at desktop
 // ---------------------------------------------------------------------------
 test.describe("Auth brand panel layout", () => {
   test("TC-15 brand aside fills full viewport height at 1280x800 desktop viewport", async ({
@@ -552,8 +620,6 @@ test.describe("Auth brand panel layout", () => {
     await page.goto("/admin/login");
     await page.waitForLoadState("domcontentloaded");
 
-    // The <aside> contains the "Powering the tools" blockquote — robust selector
-    // that won't break if class names change but content is stable.
     const aside = page.locator("aside").filter({
       has: page.getByText("Powering the tools that power the team"),
     });
@@ -564,7 +630,7 @@ test.describe("Auth brand panel layout", () => {
     if (!boundingBox) throw new Error("brand aside has no bounding box");
 
     const viewportHeight = 800;
-    const minAcceptableHeight = viewportHeight * 0.95; // >= 95% of 800px = 760px
+    const minAcceptableHeight = viewportHeight * 0.95;
 
     if (boundingBox.height < minAcceptableHeight) {
       throw new Error(
@@ -572,5 +638,51 @@ test.describe("Auth brand panel layout", () => {
           `The flex-1 fix may have regressed.`,
       );
     }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// TC-16: Authenticated user at / → role home (server-side redirect)
+// ---------------------------------------------------------------------------
+test.describe("Authenticated access to public routes redirects to role home", () => {
+  test("TC-16a authenticated USER at / is redirected to /concerts by proxy", async ({
+    page,
+  }) => {
+    // Log in to establish session cookie
+    await page.goto("/login");
+    await page.getByLabel("Email").fill(SEEDS.user.email);
+    await page.getByPlaceholder("Enter your Password").fill(SEEDS.user.password);
+    await page.getByRole("button", { name: "Login as User" }).click();
+    await expect(page).toHaveURL("/concerts", { timeout: 10_000 });
+
+    // Navigate to / — proxy should redirect to /concerts
+    await page.goto("/");
+    await expect(page).toHaveURL("/concerts", { timeout: 5_000 });
+  });
+
+  test("TC-16b authenticated USER at /login is redirected to /concerts by proxy", async ({
+    page,
+  }) => {
+    await page.goto("/login");
+    await page.getByLabel("Email").fill(SEEDS.user.email);
+    await page.getByPlaceholder("Enter your Password").fill(SEEDS.user.password);
+    await page.getByRole("button", { name: "Login as User" }).click();
+    await expect(page).toHaveURL("/concerts", { timeout: 10_000 });
+
+    await page.goto("/login");
+    await expect(page).toHaveURL("/concerts", { timeout: 5_000 });
+  });
+
+  test("TC-16c authenticated ADMIN at / is redirected to /admin/concerts by proxy", async ({
+    page,
+  }) => {
+    await page.goto("/admin/login");
+    await page.getByLabel("Email").fill(SEEDS.admin.email);
+    await page.getByPlaceholder("Enter your Password").fill(SEEDS.admin.password);
+    await page.getByRole("button", { name: "Login as Administrator" }).click();
+    await expect(page).toHaveURL("/admin/concerts", { timeout: 10_000 });
+
+    await page.goto("/");
+    await expect(page).toHaveURL("/admin/concerts", { timeout: 5_000 });
   });
 });
