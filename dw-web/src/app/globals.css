@@ -11,7 +11,6 @@
   --color-brand-tertiary: var(--brand-tertiary);
   --color-tertiary: var(--tertiary);
   --color-tertiary-foreground: var(--tertiary-foreground);
-  --color-stat-reserve: var(--stat-reserve);
   --color-reserve: var(--reserve);
   --color-reserve-foreground: var(--reserve-foreground);
   --color-cancel: var(--cancel);
@@ -38,6 +37,7 @@
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -84,6 +84,7 @@ body {
   --accent: var(--brand-accent);
   --accent-foreground: var(--brand-primary);
   --destructive: oklch(0.577 0.245 27.325);
+  --destructive-foreground: #ffffff;
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
   --ring: oklch(0.708 0 0);
@@ -97,7 +98,6 @@ body {
   --reserve-foreground: #ffffff;
   --cancel: #f96464;                /* Cancel action — red */
   --cancel-foreground: #ffffff;
-  --stat-reserve: var(--reserve);   /* Reserve stat card mirrors the action color */
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.205 0 0);

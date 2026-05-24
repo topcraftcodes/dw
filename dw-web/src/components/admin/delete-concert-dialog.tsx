@@ -71,7 +71,7 @@ export function DeleteConcertDialog({ concert, onClose }: DeleteConcertDialogPro
         {/* Red X circle icon */}
         <div className="flex justify-center mb-2">
           <div className="rounded-full bg-destructive p-2">
-            <X className="size-5 text-white" aria-hidden="true" />
+            <X className="size-5 text-destructive-foreground" aria-hidden="true" />
           </div>
         </div>
 
@@ -87,7 +87,7 @@ export function DeleteConcertDialog({ concert, onClose }: DeleteConcertDialogPro
             Cancel
           </AlertDialogCancel>
           <AlertDialogAction
-            className="flex-1 bg-destructive text-white hover:bg-destructive/90"
+            className="flex-1 bg-destructive text-destructive-foreground hover:bg-destructive/90"
             onClick={handleConfirmDelete}
             disabled={deleteMutation.isPending}
           >

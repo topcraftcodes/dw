@@ -47,20 +47,6 @@ export type MyReservation = z.infer<typeof myReservationSchema>;
 export const myReservationArraySchema = z.array(myReservationSchema);
 
 // ---------------------------------------------------------------------------
-// Reservation (returned by POST /reservations and PATCH /reservations/:id/cancel)
-// ---------------------------------------------------------------------------
-
-export const reservationSchema = z.object({
-  id: z.string(),
-  userId: z.string(),
-  concertId: z.string(),
-  status: z.enum(["ACTIVE", "CANCELLED"]),
-  createdAt: z.string(),
-});
-
-export type Reservation = z.infer<typeof reservationSchema>;
-
-// ---------------------------------------------------------------------------
 // Admin — Reservation Event (history table)
 // ---------------------------------------------------------------------------
 

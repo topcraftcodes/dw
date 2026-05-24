@@ -89,8 +89,15 @@ export class ReservationsService {
         throw new ConflictException('Concert is sold out');
       }
 
-      // STEP 2b: Fetch concert name for the audit event (after confirming it exists).
-      const concert = await tx.concert.findUniqueOrThrow({ where: { id: concertId } });
+      // STEP 2b: Read the concert name for the denormalized audit event.
+      // Existence is already guaranteed by the successful decrement in STEP 2;
+      // updateMany only succeeds when a matching row is found and availableSeats > 0.
+      // findUniqueOrThrow documents that invariant and satisfies TS without a null check.
+      // select: { name: true } avoids fetching unneeded columns.
+      const concert = await tx.concert.findUniqueOrThrow({
+        where: { id: concertId },
+        select: { name: true },
+      });
 
       // STEP 3: Make the reservation ACTIVE. A row here is guaranteed NOT
       // active (STEP 1 already threw on ACTIVE), so:

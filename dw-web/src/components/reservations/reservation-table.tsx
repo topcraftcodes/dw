@@ -51,7 +51,7 @@ export function ReservationTable({ reservations }: ReservationTableProps) {
             <TableCell className="text-sm text-foreground">{formatDate(res.createdAt)}</TableCell>
             <TableCell>
               {res.status === "ACTIVE" ? (
-                <Badge className="bg-green-100 text-green-800 border-green-200">Active</Badge>
+                <Badge className="bg-reserve/15 text-reserve border-reserve/30">Active</Badge>
               ) : (
                 <Badge className="bg-muted text-muted-foreground">Cancelled</Badge>
               )}

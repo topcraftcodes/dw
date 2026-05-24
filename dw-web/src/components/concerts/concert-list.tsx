@@ -37,7 +37,7 @@ export function ConcertList({
   }, [myReservations]);
 
   return (
-    <div className="flex flex-col gap-4" aria-busy={false}>
+    <div className="flex flex-col gap-4">
       {concerts.map((concert) => {
         const reservationId = activeReservationMap.get(concert.id) ?? null;
         const userHasReservation = reservationId !== null;

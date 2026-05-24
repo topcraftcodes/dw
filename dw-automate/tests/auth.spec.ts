@@ -699,3 +699,54 @@ test.describe("Authenticated access to public routes redirects to role home", ()
     await expect(page).toHaveURL("/admin/concerts", { timeout: 5_000 });
   });
 });
+
+// ---------------------------------------------------------------------------
+// TC-17: "Switch to Admin" button — session cleared, Back → landing "/"
+//
+// Behaviour (sidebar.tsx):
+//   handleSwitch() → POST /api/auth/logout → window.location.assign("/admin/login")
+//
+// After the switch:
+//   • The session cookie is gone (logout was called).
+//   • The browser history has the previous page (/concerts) before /admin/login.
+//   • Pressing Back navigates back to /concerts.
+//   • The proxy sees no valid session → rewrites to landing "/".
+// ---------------------------------------------------------------------------
+test.describe("Switch to Admin/User button", () => {
+  test("TC-17 USER clicks Switch to Admin → lands on /admin/login → Back → URL is /", async ({
+    page,
+    context,
+  }) => {
+    const sidebar = new SidebarPage(page);
+
+    await test.step("log in as USER", async () => {
+      await page.context().clearCookies();
+      await page.goto("/login");
+      await page.getByLabel("Email").fill(SEEDS.user.email);
+      await page.getByPlaceholder("Enter your Password").fill(SEEDS.user.password);
+      await page.getByRole("button", { name: "Login as User" }).click();
+      await expect(page).toHaveURL("/concerts", { timeout: 10_000 });
+    });
+
+    await test.step("Switch to Admin button is visible in sidebar", async () => {
+      await expect(sidebar.switchButton).toBeVisible();
+      await expect(sidebar.switchButton).toHaveText(/Switch to Admin/i);
+    });
+
+    await test.step("click Switch to Admin — navigates to /admin/login", async () => {
+      await sidebar.switchButton.click();
+      await expect(page).toHaveURL("/admin/login", { timeout: 10_000 });
+    });
+
+    await test.step("session cookie is cleared after switch", async () => {
+      const cookie = await getSessionCookie(context);
+      expect(cookie, "dw_session must be cleared after Switch to Admin").toBeUndefined();
+    });
+
+    await test.step("pressing Back — proxy guards /concerts → redirects to landing /", async () => {
+      await page.goBack();
+      // The previous page (/concerts) has no valid session → proxy redirects to "/"
+      await expect(page).toHaveURL("/", { timeout: 10_000 });
+    });
+  });
+});

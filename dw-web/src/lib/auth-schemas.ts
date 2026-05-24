@@ -21,14 +21,12 @@ export const loginBodySchema = z.object({
   password: z.string().min(1),
   portal: z.enum(ROLES).optional(),
 });
-export type LoginBody = z.infer<typeof loginBodySchema>;
 
 /** Body of POST /api/auth/register and /api/auth/register/admin. */
 export const registerBodySchema = z.object({
   email: z.string().email(),
   password: z.string().min(1),
 });
-export type RegisterBody = z.infer<typeof registerBodySchema>;
 
 /**
  * The subset of the verified JWT payload the app relies on. `sub`/`email`/
@@ -45,10 +43,8 @@ export type SessionUser = z.infer<typeof sessionPayloadSchema>;
 export const accessTokenResponseSchema = z.object({
   accessToken: z.string(),
 });
-export type AccessTokenResponse = z.infer<typeof accessTokenResponseSchema>;
 
 /** Error body shape returned by dw-api (NestJS). `message` is string | string[]. */
 export const apiErrorSchema = z.object({
   message: z.union([z.string(), z.array(z.string())]).optional(),
 });
-export type ApiErrorBody = z.infer<typeof apiErrorSchema>;

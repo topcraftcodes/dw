@@ -75,6 +75,17 @@ test.describe("TC-C01 Admin creates concert", () => {
       ).toBeVisible({ timeout: 10_000 });
     });
 
+    await test.step("admin card shows '0/{totalSeats}' reserved/total (no reservations yet)", async () => {
+      // AdminConcertCard renders a single <span> with "{reserved}/{totalSeats}"
+      // reserved = totalSeats - availableSeats = 0 for a brand-new concert
+      const card = page
+        .getByRole("heading", { name: concertName, level: 2 })
+        .locator("../..")
+        .first();
+      const seatSpan = card.locator("span").first();
+      await expect(seatSpan).toHaveText(`0/${totalSeats}`);
+    });
+
     // -- USER side: login and verify the concert appears with correct available seats
     await test.step("log in as user", async () => {
       await loginAsUser(page);
@@ -157,8 +168,19 @@ test.describe("TC-C02 User reserve", () => {
       await userCancelReservation(page, concertName);
     });
 
-    await test.step("cleanup: delete concert as admin", async () => {
+    await test.step("admin card shows '0/{totalSeats}' after cancel (active=0)", async () => {
+      // After cancel, availableSeats is restored → reserved = totalSeats - availableSeats = 0
       await loginAsAdmin(page);
+      await page.getByRole("tab", { name: "Overview" }).click();
+      const card = page
+        .getByRole("heading", { name: concertName, level: 2 })
+        .locator("../..")
+        .first();
+      const seatSpan = card.locator("span").first();
+      await expect(seatSpan).toHaveText(`0/${totalSeats}`);
+    });
+
+    await test.step("cleanup: delete concert as admin", async () => {
       await adminDeleteConcert(page, concertName);
     });
   });

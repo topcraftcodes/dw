@@ -19,7 +19,7 @@ import { type Page, type Locator } from "@playwright/test";
  *
  * Create form (create-concert-form.tsx):
  *   - getByPlaceholder("Please input concert name")
- *   - getByPlaceholder("500")
+ *   - getByPlaceholder("Please input total of seat")
  *   - getByPlaceholder("Please input description")
  *   - getByRole("button", {name:"Save"})
  *
@@ -49,7 +49,7 @@ export class AdminConcertsPage {
     this.createTab = page.getByRole("tab", { name: "Create" });
 
     this.concertNameInput = page.getByPlaceholder("Please input concert name");
-    this.totalSeatsInput = page.getByPlaceholder("500");
+    this.totalSeatsInput = page.getByPlaceholder("Please input total of seat");
     this.descriptionInput = page.getByPlaceholder("Please input description");
     this.saveButton = page.getByRole("button", { name: "Save" });
 

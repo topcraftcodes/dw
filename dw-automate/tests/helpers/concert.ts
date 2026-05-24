@@ -70,8 +70,8 @@ export async function adminCreateConcert(
 
   // Fill form — exact placeholders from create-concert-form.tsx
   await page.getByPlaceholder("Please input concert name").fill(opts.name);
-  // The seats input uses placeholder "500" — fill with the numeric string
-  await page.getByPlaceholder("500").fill(String(opts.totalSeats));
+  // The seats input uses placeholder "Please input total of seat"
+  await page.getByPlaceholder("Please input total of seat").fill(String(opts.totalSeats));
   await page.getByPlaceholder("Please input description").fill(description);
 
   // Submit
