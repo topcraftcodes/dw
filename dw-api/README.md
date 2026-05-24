@@ -1,118 +1,117 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# dw-api — Concert API (NestJS + Prisma + Postgres)
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+REST API for concerts, reservations, and the admin audit trail. Issues JWTs (Bearer) — it is called **server-to-server by the dw-web BFF**, never directly by the browser.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
-
-## Description
-
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
-
-## Project setup
-
-```bash
-$ npm install
-```
-
-## Compile and run the project
-
-```bash
-# development
-$ npm run start
-
-# watch mode
-$ npm run start:dev
-
-# production mode
-$ npm run start:prod
-```
-
-## Run tests
-
-```bash
-# unit tests
-$ npm run test
-
-# e2e tests
-$ npm run test:e2e
-
-# test coverage
-$ npm run test:cov
-```
-
-## Deployment
-
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
-
-```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
-```
-
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+Stack: **NestJS 11**, **Prisma 7** (driver-adapter `pg`), **PostgreSQL**, JWT (`@nestjs/jwt` + Passport), `bcrypt`, `class-validator`. ESM (`.js` import suffixes).
 
 ---
 
-## Default seeded accounts
+## Run
 
-> **DEV ONLY** — these credentials are inserted by `npx prisma db seed` and exist solely for local development and assessment review. Remove or rotate them before deploying to any shared or production environment.
-
-Run the seed:
-
+**Via Docker (from repo root)** — recommended:
 ```bash
-npx prisma db push   # sync schema
-npx prisma db seed   # seed RBAC + accounts
+docker compose up -d --build      # api on :3001; entrypoint migrates + seeds automatically
+```
+The container `ENTRYPOINT` (`docker-entrypoint.sh`) runs `prisma migrate deploy` → `prisma db seed` (both idempotent) → `node dist/src/main.js`.
+
+**Local dev:**
+```bash
+cp .env.example .env              # DB_* point at your Postgres; default localhost:5432
+npm ci
+npx prisma migrate dev            # apply migrations + generate client + seed
+npm run start:dev                 # watch mode on :3001
 ```
 
-| Role  | Email             | Password    | Portal              |
-|-------|-------------------|-------------|---------------------|
-| ADMIN | admin@dw.local    | Admin#2025  | /admin/login        |
-| USER  | demo@dw.local     | Demo#2025   | /login              |
+**Tests:** `npm test` → **66 Jest unit tests** (PrismaService mocked — no DB needed). `npm run test:cov` for coverage.
 
-The seed is idempotent — re-running it is safe. If an account already exists (matched by email), the row is skipped (`ON CONFLICT (email) DO NOTHING`); the existing password is not overwritten.
+---
+
+## Data model (`prisma/schema.prisma`)
+
+```
+┌──────────────────┬──────────────────────────────────────────────────────────────┐
+│ Model            │ Notes                                                        │
+├──────────────────┼──────────────────────────────────────────────────────────────┤
+│ Role / Permission│ RBAC as TABLES (not enums). Role.name = "USER" | "ADMIN".    │
+│ User             │ email (unique), bcrypt password, roleId → Role               │
+│ Concert          │ totalSeats (immutable) + availableSeats (STORED atomic       │
+│                  │   counter). DB CHECK: availableSeats BETWEEN 0 AND totalSeats │
+│ Reservation      │ status ACTIVE|CANCELLED; @@unique([userId,concertId])         │
+│                  │   (1-per-user-per-concert); @@index([userId,createdAt])       │
+│                  │   concert onDelete: Cascade                                   │
+│ ReservationEvent │ append-only audit log: action RESERVE|CANCEL, denormalized    │
+│                  │   userEmail + concertName (survives concert deletion);        │
+│                  │   @@index([createdAt])                                        │
+└──────────────────┴──────────────────────────────────────────────────────────────┘
+```
+All PKs are **UUIDv7** (`@db.Uuid`) — time-ordered for index locality on insert.
+`availableSeats` is **stored**, never derived from a count (no N+1 aggregation).
+
+---
+
+## The reservation transaction (the core logic)
+
+`POST /reservations` and `PATCH /reservations/:id/cancel` each run **one interactive `prisma.$transaction`** wrapping **all three writes** — atomic, all-or-nothing:
+
+**Reserve:**
+1. `findUnique(userId,concertId)` → if an **ACTIVE** row exists → `409` (before touching the counter, no seat leak).
+2. **Atomic conditional decrement:** `updateMany WHERE id=? AND availableSeats > 0 → decrement 1`. `count===0` ⇒ sold-out (`409`) or not-found (`404`). *(updateMany — not update — because Prisma `update` can't take the non-unique `availableSeats>0` guard.)*
+3. Make it ACTIVE: existing (cancelled) row → `update`; none → `create` (catch `P2002` → `409` race-safety net, which rolls back the decrement).
+4. Write a `RESERVE` audit event (denormalized email + concert name).
+
+**Cancel:** find (404) → owner check (403) → already-cancelled (409) → atomic `increment` of `availableSeats` → set `CANCELLED` → write `CANCEL` audit event.
+
+If anything throws (incl. the audit write), the whole transaction rolls back — seat counter, reservation, and log never diverge. No oversell under concurrency (the conditional `UPDATE` + DB CHECK + `@@unique` are the guards).
+
+---
+
+## Auth & guards
+
+- `JwtAuthGuard` + `RolesGuard` are **global** (`APP_GUARD`). Routes are protected by default.
+  - `@Public()` opens a route (auth endpoints).
+  - `@Roles('ADMIN')` restricts (class- or method-level; the guard reads both).
+- JWT payload: `{ sub, email, role }` (role is the `Role.name` string).
+- Login returns `401 "Invalid credentials"` for both unknown email and wrong password (no user enumeration). Duplicate email on register → `409` (Prisma `P2002`).
+- Admin self-signup is intentionally open (`POST /auth/register/admin`).
+
+---
+
+## Validation & errors
+
+Global `ValidationPipe` (`whitelist`, `forbidNonWhitelisted`, `transform`). DTOs use `class-validator`. Services map Prisma `P2002`→`ConflictException` (409) and `P2025`→`NotFoundException` (404) via an `isPrismaError` guard — never a raw 500 on bad input.
+
+---
+
+## Endpoints
+
+See the [root README §5](../README.md#5-api-endpoints) for the full table. Admin extras: `GET /admin/reservations` (audit log, newest-first) and `GET /admin/stats` (`{ totalSeats, reserveCount = active reservations, cancelCount = cumulative cancels }`).
+
+---
+
+## Structure
+
+```
+src/
+  auth/        register/login, JwtStrategy, Jwt+Roles guards, @Public/@Roles
+  concerts/    CRUD; availableSeats set = totalSeats on create
+  reservations/ atomic reserve/cancel/$transaction + GET /me
+  admin/       audit history + stats (ADMIN only)
+  prisma/      PrismaService (pg driver-adapter, pooled)
+  config/      database.ts — discrete DB_* → connection
+prisma/        schema.prisma, migrations/, seed.ts (idempotent ON CONFLICT)
+docker-entrypoint.sh   migrate deploy + seed + start
+```
+
+---
+
+## Environment
+
+```
+┌──────────────────────────────────┬───────────────────────────────────────────┐
+│ DB_HOST DB_PORT DB_USER           │ Postgres connection (discrete fields; a     │
+│ DB_PASSWORD DB_NAME               │   DATABASE_URL override is also supported)  │
+│ JWT_SECRET                        │ HMAC secret — MUST match dw-web              │
+│ JWT_EXPIRES_IN (e.g. 7d)          │ access-token lifetime                       │
+│ PORT (3001) · CORS_ORIGIN         │ listen port · allowed browser origin        │
+└──────────────────────────────────┴───────────────────────────────────────────┘
+```
