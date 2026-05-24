@@ -8,6 +8,9 @@
   --color-brand-primary: var(--brand-primary);
   --color-brand-secondary: var(--brand-secondary);
   --color-brand-accent: var(--brand-accent);
+  --color-brand-tertiary: var(--brand-tertiary);
+  --color-tertiary: var(--tertiary);
+  --color-tertiary-foreground: var(--tertiary-foreground);
   --color-stat-reserve: var(--stat-reserve);
   --color-reserve: var(--reserve);
   --color-reserve-foreground: var(--reserve-foreground);
@@ -63,8 +66,11 @@ body {
 :root {
   /* Brand palette — single source of truth */
   --brand-primary: #ffffff;     /* white surface / primary button */
-  --brand-secondary: #0070a4;   /* deep teal-blue card surface */
-  --brand-accent: #0070a4;      /* secondary button */
+  --brand-secondary: #0070a4;   /* deep teal-blue — login side panel + Enter Workspace */
+  --brand-accent: #0070a4;      /* Enter Workspace button (kept at #0070a4) */
+  --brand-tertiary: #1692ec;    /* bright blue — primary action buttons, headings, tabs */
+  --tertiary: var(--brand-tertiary);
+  --tertiary-foreground: #ffffff;
   --card: var(--brand-primary);
   --card-foreground: var(--brand-secondary);
   --popover: oklch(1 0 0);

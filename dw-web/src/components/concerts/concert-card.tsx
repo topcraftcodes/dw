@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Users, Loader2 } from "lucide-react";
+import { User, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Concert } from "@/lib/api-schemas";
@@ -23,7 +23,7 @@ interface ConcertCardProps {
  * Three states (per spec):
  *   1. User has ACTIVE reservation → Cancel button (cancel — red #F96464)
  *   2. availableSeats === 0 AND no reservation → Sold Out (outline, disabled)
- *   3. Otherwise → Reserve button (reserve — green #00A58B)
+ *   3. Otherwise → Reserve button (tertiary — blue #1692EC)
  */
 export function ConcertCard({
   concert,
@@ -38,7 +38,7 @@ export function ConcertCard({
   return (
     <div className="concert-card rounded-xl border border-border bg-card p-6 flex flex-col gap-4">
       <div>
-        <h2 className="text-xl font-semibold text-secondary mb-2">{concert.name}</h2>
+        <h2 className="text-xl font-semibold text-tertiary mb-2">{concert.name}</h2>
         <hr className="border-border" />
       </div>
 
@@ -47,7 +47,7 @@ export function ConcertCard({
       <div className="flex items-center justify-between mt-auto">
         {/* Seat count */}
         <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
-          <Users className="size-4 shrink-0" aria-hidden="true" />
+          <User className="size-4 shrink-0" aria-hidden="true" />
           <span>{concert.availableSeats.toLocaleString()}</span>
         </div>
 
@@ -66,7 +66,7 @@ export function ConcertCard({
           </Button>
         ) : (
           <Button
-            variant="reserve"
+            variant="tertiary"
             onClick={() => onReserve(concert.id)}
             disabled={isPending}
           >

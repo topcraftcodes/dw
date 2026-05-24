@@ -133,13 +133,13 @@ export default function AdminConcertsPage() {
         <TabsList className="border-b border-border bg-transparent p-0 gap-0 rounded-none h-auto w-full justify-start">
           <TabsTrigger
             value="overview"
-            className="rounded-none border-b-2 border-transparent data-[state=active]:border-secondary data-[state=active]:text-secondary pb-2 px-4 text-sm font-medium text-muted-foreground data-[state=active]:bg-transparent"
+            className="rounded-none border-b-2 border-transparent data-[state=active]:border-tertiary data-[state=active]:text-tertiary pb-2 px-4 text-sm font-medium text-muted-foreground data-[state=active]:bg-transparent"
           >
             Overview
           </TabsTrigger>
           <TabsTrigger
             value="create"
-            className="rounded-none border-b-2 border-transparent data-[state=active]:border-secondary data-[state=active]:text-secondary pb-2 px-4 text-sm font-medium text-muted-foreground data-[state=active]:bg-transparent"
+            className="rounded-none border-b-2 border-transparent data-[state=active]:border-tertiary data-[state=active]:text-tertiary pb-2 px-4 text-sm font-medium text-muted-foreground data-[state=active]:bg-transparent"
           >
             Create
           </TabsTrigger>

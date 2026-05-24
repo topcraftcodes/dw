@@ -233,7 +233,7 @@ export function RegisterForm({
             {/* Submit */}
             <Button
               type="submit"
-              variant="accent"
+              variant="tertiary"
               size="xl"
               className="w-full"
               disabled={isSubmitting}

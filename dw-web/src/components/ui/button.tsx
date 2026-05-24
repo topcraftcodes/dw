@@ -25,6 +25,8 @@ const buttonVariants = cva(
           "bg-reserve text-reserve-foreground hover:bg-reserve/90 focus-visible:border-reserve/60 focus-visible:ring-reserve/30",
         cancel:
           "bg-cancel text-cancel-foreground hover:bg-cancel/90 focus-visible:border-cancel/60 focus-visible:ring-cancel/30",
+        tertiary:
+          "bg-tertiary text-tertiary-foreground hover:bg-tertiary/90 focus-visible:border-tertiary/60 focus-visible:ring-tertiary/30",
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {

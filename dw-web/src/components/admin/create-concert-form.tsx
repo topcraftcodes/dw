@@ -77,7 +77,7 @@ export function CreateConcertForm({ onSuccess }: CreateConcertFormProps) {
 
   return (
     <div className="bg-card rounded-xl border border-border p-6">
-      <h2 className="text-xl font-semibold text-secondary mb-2">Create</h2>
+      <h2 className="text-xl font-semibold text-tertiary mb-2">Create</h2>
       <hr className="border-border mb-6" />
 
       <Form {...form}>
@@ -148,7 +148,7 @@ export function CreateConcertForm({ onSuccess }: CreateConcertFormProps) {
           <div className="flex justify-end">
             <Button
               type="submit"
-              variant="secondary"
+              variant="tertiary"
               disabled={createMutation.isPending}
             >
               {createMutation.isPending ? (

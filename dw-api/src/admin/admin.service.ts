@@ -1,5 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { ReservationAction, ReservationEvent } from '../../generated/prisma/client.js';
+import {
+  ReservationAction,
+  ReservationEvent,
+  ReservationStatus,
+} from '../../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 /**
@@ -52,16 +56,15 @@ export class AdminService {
    * Returns aggregate statistics for the admin dashboard cards.
    *
    * totalSeats: SUM of concert.totalSeats across all concerts (capacity).
-   * reserveCount: total RESERVE events ever written (not current active count).
-   * cancelCount: total CANCEL events ever written.
-   *
-   * Counts derive from the event log — intentionally counts events, not current
-   * reservation states, so the dashboard reflects historical activity volume.
+   * reserveCount: current ACTIVE reservations only — a cancelled reservation
+   *   does NOT count (reflects real reserved users right now).
+   * cancelCount: total CANCEL events ever written (cumulative — counts every
+   *   cancel action over time, regardless of later re-reservation).
    */
   async getStats(): Promise<AdminStats> {
     const [seatAggregate, reserveCount, cancelCount] = await Promise.all([
       this.prisma.concert.aggregate({ _sum: { totalSeats: true } }),
-      this.prisma.reservationEvent.count({ where: { action: ReservationAction.RESERVE } }),
+      this.prisma.reservation.count({ where: { status: ReservationStatus.ACTIVE } }),
       this.prisma.reservationEvent.count({ where: { action: ReservationAction.CANCEL } }),
     ]);
 

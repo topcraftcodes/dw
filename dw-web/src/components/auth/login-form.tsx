@@ -186,7 +186,7 @@ export function LoginForm({ ctaLabel, portalRole, successRedirect, signupHref }:
           {/* Submit */}
           <Button
             type="submit"
-            variant="accent"
+            variant="tertiary"
             size="xl"
             className="w-full"
             disabled={isSubmitting}
