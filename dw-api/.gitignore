@@ -74,3 +74,5 @@ prisma/*.db-journal
 
 # Catch-all for any .env.*.local variants not listed above
 .env*.local
+
+/generated/prisma

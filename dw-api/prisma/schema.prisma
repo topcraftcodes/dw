@@ -1,0 +1,123 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// UUID primary keys — UUIDv7
+//
+// All tables use @default(uuid(7)) which Prisma 7.8.0 validates and generates
+// correctly. UUIDv7 is time-ordered: the most-significant 48 bits are a
+// millisecond Unix timestamp, so new rows sort to the end of every B-tree
+// index. This preserves index locality on inserts (same behaviour as
+// autoincrement) while still producing globally-unique, client-opaque IDs.
+//
+// Contrast with UUIDv4: random v4 causes ~50% page splits on every insert into
+// a UUID PK index, leading to index bloat and slower scans over time. At any
+// non-trivial table size this is a measurable cost; UUIDv7 eliminates it.
+//
+// @db.Uuid stores the value as PostgreSQL's native UUID type (16 bytes),
+// not as a 36-character text column.
+// ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
+// RBAC: Role table + Permission table + RolePermission join
+//
+// Capabilities are data-driven: adding a new permission is an INSERT, not a
+// schema migration. Role.name holds "USER" / "ADMIN" strings for JWT
+// payload compatibility.
+// ---------------------------------------------------------------------------
+
+model Role {
+  id          String         @id @default(uuid(7)) @db.Uuid
+  name        String         @unique // "USER" | "ADMIN"
+  createdAt   DateTime       @default(now())
+  permissions RolePermission[]
+  users       User[]
+}
+
+model Permission {
+  id          String         @id @default(uuid(7)) @db.Uuid
+  code        String         @unique // e.g. "CONCERT_CREATE"
+  description String
+  createdAt   DateTime       @default(now())
+  roles       RolePermission[]
+}
+
+model RolePermission {
+  roleId       String     @db.Uuid
+  permissionId String     @db.Uuid
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, permissionId])
+}
+
+// ---------------------------------------------------------------------------
+// User: roleId FK → Role table (replaces the old Role enum column)
+// ---------------------------------------------------------------------------
+
+model User {
+  id           String        @id @default(uuid(7)) @db.Uuid
+  email        String        @unique
+  password     String
+  roleId       String        @db.Uuid
+  role         Role          @relation(fields: [roleId], references: [id])
+  createdAt    DateTime      @default(now())
+  reservations Reservation[]
+}
+
+// ---------------------------------------------------------------------------
+// Concert: atomic seat counter
+//
+// availableSeats is a mutable counter decremented/incremented inside
+// $transaction. Prisma cannot express CHECK constraints — they are added
+// via raw SQL in the migration:
+//   CHECK (availableSeats >= 0)          — DB-level oversell guard
+//   CHECK (availableSeats <= totalSeats) — DB-level over-cancel guard
+//
+// availableSeats has NO @default: the service must pass it explicitly as
+// totalSeats at creation time:
+//   prisma.concert.create({ data: { ..., availableSeats: dto.totalSeats } })
+// ---------------------------------------------------------------------------
+
+model Concert {
+  id             String        @id @default(uuid(7)) @db.Uuid
+  name           String
+  description    String
+  totalSeats     Int           // immutable capacity — set once at creation
+  availableSeats Int           // mutable counter — managed atomically by service
+  createdAt      DateTime      @default(now())
+  reservations   Reservation[]
+}
+
+// ReservationStatus is a finite state machine — stays as an enum, not a table.
+enum ReservationStatus {
+  ACTIVE
+  CANCELLED
+}
+
+// ---------------------------------------------------------------------------
+// Reservation: 1-per-user-per-concert enforced at DB level via @@unique.
+// onDelete: Cascade from Concert so deleting a concert cleans up reservations.
+// ---------------------------------------------------------------------------
+
+model Reservation {
+  id        String            @id @default(uuid(7)) @db.Uuid
+  userId    String            @db.Uuid
+  concertId String            @db.Uuid
+  status    ReservationStatus @default(ACTIVE)
+  createdAt DateTime          @default(now())
+  user      User              @relation(fields: [userId], references: [id])
+  concert   Concert           @relation(fields: [concertId], references: [id], onDelete: Cascade)
+
+  // DB-level double-book guard. Service catches P2002 and re-throws 409.
+  @@unique([userId, concertId])
+}
