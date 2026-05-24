@@ -13,7 +13,7 @@
  *     authorization boundary for any data mutation.
  *
  * Routing rules:
- *   - No valid session on a protected route → redirect /login
+ *   - No valid session on a protected route → redirect to landing "/"
  *   - Authed user on an AUTH/landing page (/, /login, /admin/login) → role home
  *   - WRONG-ROLE on a protected route → 404 "This page could not be found"
  *     (NOT a redirect): a USER hitting /admin/* and an ADMIN hitting the user
@@ -86,9 +86,13 @@ export async function proxy(request: NextRequest): Promise<NextResponse | undefi
 
   const session = await getSession(request);
 
-  // --- Protected routes: no valid session → /login ---
+  // --- Protected routes: no valid session → landing "/" ---
+  // Send unauthenticated visitors to the landing page (the entry point with
+  // both the User and Admin portals), not /login. This also makes the browser
+  // Back button land on "/" after a logout / "Switch role" (the previous
+  // protected page redirects here), instead of dumping them on /login.
   if ((isProtectedUser || isProtectedAdmin) && !session) {
-    return NextResponse.redirect(new URL("/login", request.url));
+    return NextResponse.redirect(new URL("/", request.url));
   }
 
   if (session) {

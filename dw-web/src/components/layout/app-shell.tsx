@@ -37,11 +37,19 @@ export function AppShell({ children }: AppShellProps) {
   // "Switch role" the session cookie is cleared, but pressing Back can restore
   // this authenticated page straight from bfcache WITHOUT a server round-trip,
   // so proxy.ts never re-checks auth. On a bfcache restore (pageshow.persisted)
-  // we force a reload — the proxy then runs and redirects to /login if the
-  // session is gone.
+  // we re-check the session: if it's gone (e.g. user switched roles / logged
+  // out), send them to the landing page "/". If still valid, leave the
+  // restored page as-is.
   React.useEffect(() => {
     const onPageShow = (e: PageTransitionEvent) => {
-      if (e.persisted) window.location.reload();
+      if (!e.persisted) return;
+      void fetch("/api/auth/me", { credentials: "same-origin" })
+        .then((res) => {
+          if (!res.ok) window.location.replace("/");
+        })
+        .catch(() => {
+          window.location.replace("/");
+        });
     };
     window.addEventListener("pageshow", onPageShow);
     return () => window.removeEventListener("pageshow", onPageShow);

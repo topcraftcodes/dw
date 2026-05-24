@@ -413,22 +413,22 @@ test.describe("Client-side validation", () => {
 });
 
 // ---------------------------------------------------------------------------
-// TC-10: Protected-route guard redirects unauthenticated users to /login
+// TC-10: Protected-route guard redirects unauthenticated users to landing "/"
 //         (enforced by proxy.ts, not client-side hook)
 // ---------------------------------------------------------------------------
 test.describe("Protected-route guard (server-side proxy)", () => {
-  test("TC-10a /concerts redirects to /login when no session cookie", async ({ page }) => {
+  test("TC-10a /concerts redirects to landing / when no session cookie", async ({ page }) => {
     // Fresh context = no cookies
     await page.goto("/concerts");
-    await expect(page).toHaveURL("/login", { timeout: 8_000 });
+    await expect(page).toHaveURL("/", { timeout: 8_000 });
   });
 
-  test("TC-10b /admin/concerts redirects to /login when no session cookie", async ({ page }) => {
+  test("TC-10b /admin/concerts redirects to landing / when no session cookie", async ({ page }) => {
     await page.goto("/admin/concerts");
-    await expect(page).toHaveURL("/login", { timeout: 8_000 });
+    await expect(page).toHaveURL("/", { timeout: 8_000 });
   });
 
-  test("TC-10c clearing session cookie mid-session triggers redirect to /login", async ({
+  test("TC-10c clearing session cookie mid-session redirects to landing /", async ({
     page,
     context,
   }) => {
@@ -442,9 +442,9 @@ test.describe("Protected-route guard (server-side proxy)", () => {
     // Clear the session cookie (simulates expiry / server-side revocation)
     await clearSessionCookie(context);
 
-    // Navigate to protected page — proxy.ts should redirect
+    // Navigate to protected page — proxy.ts should redirect to landing
     await page.goto("/concerts");
-    await expect(page).toHaveURL("/login", { timeout: 8_000 });
+    await expect(page).toHaveURL("/", { timeout: 8_000 });
   });
 });
 

@@ -624,31 +624,31 @@ test.describe("TC-C09 Admin stat cards", () => {
 test.describe("TC-C10 Permission and route guards", () => {
   // -- Unauthenticated access --
 
-  test("TC-C10a unauthenticated visiting /concerts → redirected to /login", async ({ page }) => {
+  test("TC-C10a unauthenticated visiting /concerts → redirected to landing /", async ({ page }) => {
     // Fresh context = no cookies (each test gets a new context by default)
     await page.goto("/concerts");
-    await expect(page).toHaveURL("/login", { timeout: 8_000 });
+    await expect(page).toHaveURL("/", { timeout: 8_000 });
   });
 
-  test("TC-C10b unauthenticated visiting /my-reservations → redirected to /login", async ({
+  test("TC-C10b unauthenticated visiting /my-reservations → redirected to landing /", async ({
     page,
   }) => {
     await page.goto("/my-reservations");
-    await expect(page).toHaveURL("/login", { timeout: 8_000 });
+    await expect(page).toHaveURL("/", { timeout: 8_000 });
   });
 
-  test("TC-C10c unauthenticated visiting /admin/concerts → redirected to /login", async ({
+  test("TC-C10c unauthenticated visiting /admin/concerts → redirected to landing /", async ({
     page,
   }) => {
     await page.goto("/admin/concerts");
-    await expect(page).toHaveURL("/login", { timeout: 8_000 });
+    await expect(page).toHaveURL("/", { timeout: 8_000 });
   });
 
-  test("TC-C10d unauthenticated visiting /admin/history → redirected to /login", async ({
+  test("TC-C10d unauthenticated visiting /admin/history → redirected to landing /", async ({
     page,
   }) => {
     await page.goto("/admin/history");
-    await expect(page).toHaveURL("/login", { timeout: 8_000 });
+    await expect(page).toHaveURL("/", { timeout: 8_000 });
   });
 
   // -- Wrong-role access → 404 (hidden, not redirected — anti-enumeration) --
