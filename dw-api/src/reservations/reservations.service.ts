@@ -62,14 +62,15 @@ export class ReservationsService {
     const { concertId } = dto;
 
     return this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
-      // STEP 1: Pre-check for existing ACTIVE reservation before touching the counter.
-      // Doing this first avoids leaking a seat decrement that would need to be re-incremented.
-      const existingActive = await tx.reservation.findUnique({
+      // STEP 1: Reject only if the user ALREADY has an ACTIVE reservation here.
+      // Done before touching the counter so we never leak a decrement.
+      // (We don't care whether a non-active row is CANCELLED — see STEP 3.)
+      const existing = await tx.reservation.findUnique({
         where: {
           userId_concertId: { userId, concertId },
         },
       });
-      if (existingActive?.status === ReservationStatus.ACTIVE) {
+      if (existing?.status === ReservationStatus.ACTIVE) {
         throw new ConflictException('You already have a reservation for this concert');
       }
 
@@ -91,11 +92,12 @@ export class ReservationsService {
       // STEP 2b: Fetch concert name for the audit event (after confirming it exists).
       const concert = await tx.concert.findUniqueOrThrow({ where: { id: concertId } });
 
-      // STEP 3: Upsert the reservation row.
+      // STEP 3: Make the reservation ACTIVE. A row here is guaranteed NOT
+      // active (STEP 1 already threw on ACTIVE), so:
+      //   - row exists (cancelled) → reactivate it (the @@unique slot is taken)
+      //   - no row                → create it
       let reservation: Reservation;
-      if (existingActive?.status === ReservationStatus.CANCELLED) {
-        // Reactivate a previously-cancelled reservation.
-        // The @@unique slot is already occupied — update rather than create.
+      if (existing) {
         reservation = await tx.reservation.update({
           where: { userId_concertId: { userId, concertId } },
           data: { status: ReservationStatus.ACTIVE },
