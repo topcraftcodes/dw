@@ -31,7 +31,7 @@ services:
     environment:
       DATABASE_URL: postgresql://dw:dw_password@postgres:5432/dw?schema=public
       JWT_SECRET: change-me-in-prod
-      JWT_EXPIRES_IN: 1d
+      JWT_EXPIRES_IN: 7d
       PORT: 3001
       CORS_ORIGIN: http://localhost:3000
     ports:
