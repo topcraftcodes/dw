@@ -82,10 +82,10 @@ test.describe("/login UI", () => {
 });
 
 // ---------------------------------------------------------------------------
-// TC-03: /admin/login UI — no signup link
+// TC-03: /admin/login UI — signup link now present → /admin/register
 // ---------------------------------------------------------------------------
 test.describe("/admin/login UI", () => {
-  test("TC-03 Login as Administrator button present, NO Create an account link", async ({
+  test("TC-03 Login as Administrator button present, Create an account link points to /admin/register", async ({
     page,
   }) => {
     const loginPage = new LoginPage(page);
@@ -93,8 +93,9 @@ test.describe("/admin/login UI", () => {
 
     await expect(loginPage.heading).toBeVisible();
     await expect(page.getByRole("button", { name: "Login as Administrator" })).toBeVisible();
-    // Signup link must not exist at all on the admin portal
-    await expect(loginPage.createAccountLink).not.toBeAttached();
+    // Signup link IS present on the admin portal (open-admin-signup feature)
+    await expect(loginPage.createAccountLink).toBeVisible();
+    await expect(loginPage.createAccountLink).toHaveAttribute("href", "/admin/register");
   });
 });
 
@@ -447,5 +448,129 @@ test.describe("Logout", () => {
       const token = await page.evaluate((key) => window.localStorage.getItem(key), TOKEN_KEY);
       expect(token).toBeNull();
     });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// TC-13: /admin/register UI elements
+// ---------------------------------------------------------------------------
+test.describe("/admin/register UI", () => {
+  test("TC-13 admin register page has heading, all fields, submit button, and login link", async ({
+    page,
+  }) => {
+    const registerPage = new RegisterPage(page);
+    await registerPage.gotoAdmin();
+
+    await test.step("heading contains 'Sign Up'", async () => {
+      await expect(registerPage.heading).toBeVisible();
+      // Admin page uses heading "Admin Sign Up"
+      await expect(registerPage.heading).toContainText("Sign Up");
+    });
+
+    await test.step("Full name field is present", async () => {
+      await expect(registerPage.fullNameInput).toBeVisible();
+    });
+
+    await test.step("Email field is present", async () => {
+      await expect(registerPage.emailInput).toBeVisible();
+    });
+
+    await test.step("Password field is present", async () => {
+      await expect(registerPage.passwordInput).toBeVisible();
+    });
+
+    await test.step("Confirm Password field is present", async () => {
+      await expect(registerPage.confirmPasswordInput).toBeVisible();
+    });
+
+    await test.step("'Create an account' submit button is present", async () => {
+      await expect(registerPage.submitButton).toBeVisible();
+    });
+
+    await test.step("'Already have an account? Login' link points to /admin/login", async () => {
+      await expect(registerPage.loginLink).toBeVisible();
+      await expect(registerPage.loginLink).toHaveAttribute("href", "/admin/login");
+    });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// TC-14: Admin signup happy path + end-to-end role verification
+// ---------------------------------------------------------------------------
+test.describe("Admin signup happy path", () => {
+  test("TC-14 register at /admin/register → toast + redirect to /admin/login, then new admin can log in → /admin/concerts with Admin nav link", async ({
+    page,
+  }) => {
+    const registerPage = new RegisterPage(page);
+    const loginPage = new LoginPage(page);
+    const navbar = new NavbarPage(page);
+    const newEmail = uniqueEmail();
+    const newPassword = "AdminP1!";
+
+    await registerPage.gotoAdmin();
+
+    await test.step("fill and submit admin registration form", async () => {
+      await registerPage.fillAndSubmit({
+        fullName: "E2E Admin User",
+        email: newEmail,
+        password: newPassword,
+        confirmPassword: newPassword,
+      });
+    });
+
+    await test.step("redirected to /admin/login after registration", async () => {
+      await expect(page).toHaveURL("/admin/login", { timeout: 10_000 });
+    });
+
+    await test.step("success toast shown", async () => {
+      await expectToast(page, "Account created. Please log in.");
+    });
+
+    await test.step("new admin account can log in at /admin/login", async () => {
+      await loginPage.fillAndSubmit(newEmail, newPassword, "Login as Administrator");
+      await expect(page).toHaveURL("/admin/concerts", { timeout: 10_000 });
+    });
+
+    await test.step("navbar shows Admin link (confirms ADMIN role)", async () => {
+      await expect(navbar.adminLink).toBeVisible();
+    });
+
+    await test.step("navbar shows new admin email", async () => {
+      await expect(navbar.emailLocator(newEmail)).toBeVisible();
+    });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// TC-15: Auth brand panel fills viewport height at desktop (flex-1 regression guard)
+// ---------------------------------------------------------------------------
+test.describe("Auth brand panel layout", () => {
+  test("TC-15 brand aside fills full viewport height at 1280x800 desktop viewport", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/admin/login");
+    await page.waitForLoadState("domcontentloaded");
+
+    // The <aside> contains the "Powering the tools" blockquote — robust selector
+    // that won't break if class names change but content is stable.
+    const aside = page.locator("aside").filter({
+      has: page.getByText("Powering the tools that power the team"),
+    });
+
+    await expect(aside).toBeVisible();
+
+    const boundingBox = await aside.boundingBox();
+    if (!boundingBox) throw new Error("brand aside has no bounding box");
+
+    const viewportHeight = 800;
+    const minAcceptableHeight = viewportHeight * 0.95; // >= 95% of 800px = 760px
+
+    if (boundingBox.height < minAcceptableHeight) {
+      throw new Error(
+        `Brand aside height ${boundingBox.height}px is less than 95% of viewport (${minAcceptableHeight}px). ` +
+          `The flex-1 fix may have regressed.`,
+      );
+    }
   });
 });

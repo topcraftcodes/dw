@@ -12,11 +12,24 @@ export class AuthController {
    * POST /auth/register
    * Open route — no JWT required.
    * Returns { accessToken } on success; 409 on duplicate email; 400 on invalid DTO.
+   * Creates a USER-role account.
    */
   @Public()
   @Post('register')
   register(@Body() dto: RegisterDto) {
     return this.authService.register(dto);
+  }
+
+  /**
+   * POST /auth/register/admin
+   * Open route — no JWT required (open admin self-signup, no gate by design).
+   * Returns { accessToken } on success; 409 on duplicate email; 400 on invalid DTO.
+   * Creates an ADMIN-role account. Same DTO shape as /auth/register.
+   */
+  @Public()
+  @Post('register/admin')
+  registerAdmin(@Body() dto: RegisterDto) {
+    return this.authService.registerAdmin(dto);
   }
 
   /**

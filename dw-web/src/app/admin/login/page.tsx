@@ -7,7 +7,7 @@ export default function AdminLoginPage() {
       <LoginForm
         ctaLabel="Login as Administrator"
         successRedirect="/admin/concerts"
-        showSignupLink={false}
+        signupHref="/admin/register"
       />
     </AuthLayout>
   );

@@ -60,15 +60,21 @@ export interface LoginFormProps {
    * so a USER logging in at /admin/login is still sent to /concerts.
    */
   successRedirect: string;
-  /** Render the "Don't have an account?" footer link. False for /admin/login. */
-  showSignupLink: boolean;
+  /**
+   * When provided, renders a "Create an account" footer link pointing to this
+   * href. Omit (or leave undefined) to suppress the footer entirely.
+   *
+   * /login → signupHref="/register"
+   * /admin/login → signupHref="/admin/register"
+   */
+  signupHref?: string;
 }
 
 // ---------------------------------------------------------------------------
 // Component
 // ---------------------------------------------------------------------------
 
-export function LoginForm({ ctaLabel, successRedirect, showSignupLink }: LoginFormProps) {
+export function LoginForm({ ctaLabel, successRedirect, signupHref }: LoginFormProps) {
   const router = useRouter();
   const { login } = useAuth();
 
@@ -176,12 +182,12 @@ export function LoginForm({ ctaLabel, successRedirect, showSignupLink }: LoginFo
             )}
           </Button>
 
-          {/* Sign-up footer — only shown on /login, not /admin/login */}
-          {showSignupLink && (
+          {/* Sign-up footer — rendered only when signupHref is provided */}
+          {signupHref && (
             <p className="text-center text-sm text-muted-foreground">
               Don&apos;t have an account?{" "}
               <Link
-                href="/register"
+                href={signupHref}
                 className="font-medium text-accent hover:underline"
               >
                 Create an account

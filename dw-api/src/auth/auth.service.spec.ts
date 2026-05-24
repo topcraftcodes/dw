@@ -43,6 +43,8 @@ import { PrismaService } from '../prisma/prisma.service.js';
 
 const USER_ROLE_ID = 'role-uuid-user';
 const USER_ROLE_NAME = 'USER';
+const ADMIN_ROLE_ID = 'role-uuid-admin';
+const ADMIN_ROLE_NAME = 'ADMIN';
 
 const mockJwtService = {
   sign: jest.fn().mockReturnValue('signed-token'),
@@ -89,8 +91,12 @@ describe('AuthService', () => {
     service = module.get<AuthService>(AuthService);
     prisma = module.get<PrismaService>(PrismaService) as unknown as typeof prisma;
 
-    // Seed the USER role mock so onModuleInit resolves correctly
-    prisma.role.findUnique.mockResolvedValue({ id: USER_ROLE_ID, name: USER_ROLE_NAME });
+    // Seed both USER and ADMIN role mocks so onModuleInit (Promise.all) resolves correctly.
+    // onModuleInit calls role.findUnique twice in parallel; mockResolvedValueOnce queues
+    // responses in call order: first call → USER, second call → ADMIN.
+    prisma.role.findUnique
+      .mockResolvedValueOnce({ id: USER_ROLE_ID, name: USER_ROLE_NAME })
+      .mockResolvedValueOnce({ id: ADMIN_ROLE_ID, name: ADMIN_ROLE_NAME });
 
     await service.onModuleInit();
   });
@@ -146,6 +152,62 @@ describe('AuthService', () => {
 
       await expect(
         service.register({ email: 'x@example.com', password: 'secret123' }),
+      ).rejects.toThrow('Unexpected DB error');
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  // registerAdmin
+  // -------------------------------------------------------------------------
+
+  describe('registerAdmin', () => {
+    it('creates user with bcrypt-hashed password and ADMIN roleId, returns accessToken', async () => {
+      const dto = { email: 'admin@example.com', password: 'secret123' };
+      const createdUser = makeUserRow({ email: dto.email, role: { name: ADMIN_ROLE_NAME } });
+      prisma.user.create.mockResolvedValue(createdUser);
+
+      const result = await service.registerAdmin(dto);
+
+      expect(result).toEqual({ accessToken: 'signed-token' });
+
+      const createCall = prisma.user.create.mock.calls[0][0] as {
+        data: { email: string; password: string; roleId: string };
+        select: object;
+      };
+
+      expect(createCall.data.email).toBe(dto.email);
+      // Must use the ADMIN roleId, not USER
+      expect(createCall.data.roleId).toBe(ADMIN_ROLE_ID);
+
+      // Password must be a bcrypt hash, not plaintext
+      const storedHash = createCall.data.password;
+      expect(storedHash).not.toBe(dto.password);
+      const hashMatches = await bcrypt.compare(dto.password, storedHash);
+      expect(hashMatches).toBe(true);
+
+      // JWT signed with role: ADMIN
+      expect(mockJwtService.sign).toHaveBeenCalledWith({
+        sub: createdUser.id,
+        email: createdUser.email,
+        role: ADMIN_ROLE_NAME,
+      });
+    });
+
+    it('throws ConflictException (409) on duplicate email — Prisma P2002', async () => {
+      const p2002 = Object.assign(new Error('Unique constraint violation'), { code: 'P2002' });
+      prisma.user.create.mockRejectedValue(p2002);
+
+      await expect(
+        service.registerAdmin({ email: 'dupe@example.com', password: 'secret123' }),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it('re-throws unknown errors from prisma.user.create', async () => {
+      const unknownErr = new Error('Unexpected DB error');
+      prisma.user.create.mockRejectedValue(unknownErr);
+
+      await expect(
+        service.registerAdmin({ email: 'x@example.com', password: 'secret123' }),
       ).rejects.toThrow('Unexpected DB error');
     });
   });

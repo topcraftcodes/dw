@@ -3,7 +3,11 @@ import { type Page, type Locator } from "@playwright/test";
 /**
  * Page Object for /login (user portal) and /admin/login (admin portal).
  * Both use the same LoginForm component — the portal is differentiated by
- * the ctaLabel prop and the presence/absence of the signup link.
+ * the ctaLabel prop and the signup link href.
+ *
+ * Signup link behaviour (as of open-admin-signup feature):
+ *   /login       → "Create an account" link → /register
+ *   /admin/login → "Create an account" link → /admin/register  (was absent before)
  *
  * Locator strategy for password fields:
  *   getByLabel('Password') is ambiguous — it also matches the eye-toggle button
@@ -16,6 +20,7 @@ export class LoginPage {
   readonly emailInput: Locator;
   readonly passwordInput: Locator;
   readonly submitButton: Locator;
+  /** "Create an account" footer link — present on BOTH /login and /admin/login. */
   readonly createAccountLink: Locator;
   readonly showPasswordToggle: Locator;
   readonly hidePasswordToggle: Locator;

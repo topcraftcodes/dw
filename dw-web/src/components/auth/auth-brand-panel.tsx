@@ -11,7 +11,7 @@ import { BrandMark } from "@/components/brand-mark";
  */
 export function AuthBrandPanel() {
   return (
-    <aside className="flex flex-col justify-between bg-secondary px-10 py-10 lg:px-16 lg:py-14">
+    <aside className="flex flex-1 flex-col justify-between bg-secondary px-10 py-10 lg:px-16 lg:py-14">
       <header>
         {/* White BrandMark on teal background — override default teal colour. */}
         <BrandMark className="text-secondary-foreground" />

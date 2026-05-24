@@ -7,7 +7,7 @@ export default function LoginPage() {
       <LoginForm
         ctaLabel="Login as User"
         successRedirect="/concerts"
-        showSignupLink={true}
+        signupHref="/register"
       />
     </AuthLayout>
   );

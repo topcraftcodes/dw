@@ -22,7 +22,7 @@ export function Navbar() {
   const pathname = usePathname();
 
   // Do not render navbar on auth pages or the landing page.
-  const authPaths = ["/login", "/admin/login", "/register"];
+  const authPaths = ["/login", "/admin/login", "/register", "/admin/register"];
   const isAuthPage =
     authPaths.includes(pathname) || pathname === "/";
   if (isAuthPage) return null;
